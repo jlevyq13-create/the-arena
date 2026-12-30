@@ -73,6 +73,8 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <form id="form-anim"><label for="anim-jeu">Jeu</label><select id="anim-jeu"></select>
 <label for="anim-niveau">Niveau</label><select id="anim-niveau"><option>Facile</option><option>Intermédiaire</option><option>Expert</option></select>
 <label for="anim-manches">Nombre de manches</label><input id="anim-manches" type="number" min="1" max="20" value="3">
+<label for="anim-chaises">Mon Correspondant — noms écrits sur les chaises (un par ligne, visibles de tous)</label>
+<textarea id="anim-chaises" rows="4" placeholder="Ex. :&#10;Nadia&#10;Marc&#10;Lina&#10;Paul&#10;Sofia"></textarea>
 <button>Créer la partie</button></form>
 <div id="anim-partie" hidden>
 <h3 id="anim-titre"></h3><div class="code" id="anim-code"></div>
@@ -102,8 +104,9 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <h2>📱 Rejoindre une partie</h2>
 <form id="form-rejoindre"><label for="code-partie">Code de la partie</label>
 <input id="code-partie" inputmode="numeric" autocomplete="off" placeholder="Ex. : 123456">
-<label for="prenom">Votre prénom ou pseudonyme</label>
-<input id="prenom" maxlength="24" autocomplete="name" placeholder="Ex. : Léa">
+<label for="prenom" id="label-prenom">Votre prénom ou pseudonyme</label>
+<input id="prenom" maxlength="24" autocomplete="name" placeholder="Ex. : Léa" list="chaises-libres">
+<datalist id="chaises-libres"></datalist>
 <button>Rejoindre la salle d’attente</button></form>
 <p id="etat-participant" role="status"></p><div id="participant-live" hidden><h3 id="participant-jeu"></h3><p id="participant-etat"></p><div id="participant-manche"></div><ul id="participant-joueurs"></ul></div>
 </section></main>
@@ -866,7 +869,8 @@ let codeAnim=null,sourceAnim=null;
 const formAnim=document.querySelector("#form-anim");
 if(formAnim)formAnim.onsubmit=async e=>{e.preventDefault();
   const r=await fetch("/api/parties",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({jeu:selJeu.value,niveau:document.querySelector("#anim-niveau").value,manches:document.querySelector("#anim-manches").value})});
+    body:JSON.stringify({jeu:selJeu.value,niveau:document.querySelector("#anim-niveau").value,manches:document.querySelector("#anim-manches").value,
+    chaises:selJeu.value==="Mon Correspondant"?document.querySelector("#anim-chaises").value.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean):[]})});
   const partie=await r.json();codeAnim=partie.code;
   document.querySelector("#anim-partie").hidden=false;
   const afficher=p=>{partieAnim=p;document.querySelector("#anim-titre").textContent=p.jeu+" — "+p.niveau;
@@ -1061,7 +1065,7 @@ function zoneManche(sel,p,mode){
     z.append(ph);
     const salle=document.createElement("div");
     (mc.salle||[]).forEach((j,i)=>{const d=document.createElement("p");
-      d.textContent=(i+1)+". "+j.prenom+(j.prenom===mc.gt?" (Grand Témoin)":"")+" : "+
+      d.textContent="🪑 "+(i+1)+". "+j.prenom+(j.prenom===mc.gt?" (Grand Témoin)":"")+" : "+
         j.traits.map(x=>x.replace(/^(Je suis |Je porte |J’ai |Je )/,"")).join(", ");
       salle.append(d)});
     z.append(salle);
@@ -1172,6 +1176,19 @@ function afficherTv(code){
 }
 if(formTv)formTv.onsubmit=e=>{e.preventDefault();const c=document.querySelector("#tv-code").value.trim();if(c)afficherTv(c)};
 if(location.pathname.replace(/\/+$/,"").endsWith("/tv")&&codeUrl)afficherTv(codeUrl);
+document.querySelector("#code-partie").addEventListener("change",async e=>{
+  const code=e.target.value.trim();if(code.length!==6)return;
+  try{const p=await (await fetch("/api/parties/"+encodeURIComponent(code))).json();
+    if(p.chaises&&p.chaises.length){
+      document.querySelector("#label-prenom").textContent="🪑 Le nom écrit sur votre chaise";
+      const inp=document.querySelector("#prenom");
+      inp.placeholder="Ex. : "+p.chaises[0];
+      document.querySelector("#chaises-libres").replaceChildren(
+        ...(p.chaisesLibres||[]).map(c=>{const o=document.createElement("option");o.value=c;return o}));
+      document.querySelector("#etat-participant").textContent=
+        "Mon Correspondant : entrez le nom écrit sur votre chaise. Il sera visible de tout le monde, pour deviner qui est votre correspondant à partir des indices.";
+    }}catch(err){}
+});
 document.querySelector("#form-rejoindre").onsubmit=async e=>{
   e.preventDefault();
   const code=document.querySelector("#code-partie").value.trim();

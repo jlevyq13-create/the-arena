@@ -38,6 +38,9 @@ function vuePublique(p) {
     code: p.code, jeu: p.jeu, niveau: p.niveau, manches: p.manches,
     etat: p.etat, manche: p.manche, creeeLe: p.creeeLe,
     participants: p.participants.map(x => ({ id: x.id, prenom: x.prenom, points: x.points })),
+    chaises: p.chaises || [],
+    chaisesLibres: (p.chaises || []).filter(c =>
+      !p.participants.some(x => x.prenom.toLowerCase() === c.toLowerCase())),
   };
   if (p.mancheEnCours) {
     const mc = p.mancheEnCours;
@@ -283,6 +286,9 @@ async function api(req, res, url) {
       niveau: ["Facile", "Intermédiaire", "Expert"].includes(b.niveau) ? b.niveau : "Facile",
       manches: Math.min(20, Math.max(1, parseInt(b.manches) || 3)),
       etat: "attente", manche: 0, creeeLe: new Date().toISOString(), participants: [],
+      // Mon Correspondant : noms déjà écrits sur les chaises, visibles de tous.
+      chaises: [...new Set((Array.isArray(b.chaises) ? b.chaises : [])
+        .map(x => String(x).trim().slice(0, 24)).filter(Boolean))].slice(0, 40),
     };
     sauvegarder();
     return json(res, 201, vuePublique(parties[code]));
@@ -301,12 +307,25 @@ async function api(req, res, url) {
     const prenom = String(b.prenom || "").trim().slice(0, 24);
     if (!prenom) return json(res, 400, { erreur: "Entrez votre prénom ou pseudonyme." });
     if (p.etat === "terminee") return json(res, 409, { erreur: "Cette partie est terminée." });
+    // Mon Correspondant : on entre le nom écrit sur sa chaise, visible de tous.
+    let nomChaise = prenom;
+    if ((p.chaises || []).length) {
+      const trouvee = p.chaises.find(c => c.toLowerCase() === prenom.toLowerCase());
+      if (!trouvee) return json(res, 400, { erreur:
+        "Ce nom n’est pas sur une chaise. Entrez le nom écrit sur votre chaise : " +
+        p.chaises.join(", ") + "." });
+      nomChaise = trouvee;
+      const prise = p.participants.find(x =>
+        x.prenom.toLowerCase() === trouvee.toLowerCase() && x.appareil !== b.appareil);
+      if (prise) return json(res, 409, { erreur:
+        "La chaise « " + trouvee + " » est déjà prise. Vérifiez le nom sur votre chaise." });
+    }
     // Reconnexion : même identifiant d'appareil = même participant, points conservés.
     let part = b.appareil ? p.participants.find(x => x.appareil === b.appareil) : null;
     if (!part) {
-      part = { id: crypto.randomUUID(), prenom, points: 0, appareil: b.appareil || null };
+      part = { id: crypto.randomUUID(), prenom: nomChaise, points: 0, appareil: b.appareil || null };
       p.participants.push(part);
-    } else { part.prenom = prenom; }
+    } else { part.prenom = nomChaise; }
     sauvegarder(); diffuser(p.code);
     return json(res, 200, { participant: { id: part.id, prenom: part.prenom, points: part.points }, partie: vuePublique(p) });
   }
