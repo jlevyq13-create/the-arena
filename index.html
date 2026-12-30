@@ -69,15 +69,29 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <section id="espace-animateur" hidden>
 <button class="sec" data-espace="accueil">Retour à l’accueil</button>
 <h2>🎤 Espace animateur</h2>
-<p>Centre de commande des parties : créer, démarrer, mettre en pause, passer à la manche suivante, consulter les scores.</p>
-<button data-vue="creer">Créer une partie Mon Correspondant</button>
+<p>Centre de commande : créez la partie, les participants rejoignent avec le code ou le QR code, vous gardez le contrôle.</p>
+<form id="form-anim"><label for="anim-jeu">Jeu</label><select id="anim-jeu"></select>
+<label for="anim-niveau">Niveau</label><select id="anim-niveau"><option>Facile</option><option>Intermédiaire</option><option>Expert</option></select>
+<label for="anim-manches">Nombre de manches</label><input id="anim-manches" type="number" min="1" max="20" value="3">
+<button>Créer la partie</button></form>
+<div id="anim-partie" hidden>
+<h3 id="anim-titre"></h3><div class="code" id="anim-code"></div>
+<div id="anim-qr" style="text-align:center"></div>
+<p id="anim-etat" role="status"></p>
+<h3>Participants connectés</h3><ul id="anim-joueurs"></ul>
+<div class="g"><button id="anim-demarrer">▶ Démarrer</button><button id="anim-pause" class="sec">⏸ Pause</button>
+<button id="anim-reprendre" class="sec">▶ Reprendre</button><button id="anim-manche" class="sec">Manche suivante</button></div>
+<button id="anim-terminer" class="sec">Terminer la partie</button>
+</div>
 <button class="sec" id="anim-test">Tester avec des joueurs simulés</button>
-<p>À venir : participants connectés en direct, code numérique et QR code, contrôles complets de la partie.</p>
 </section>
 <section id="espace-tv" hidden>
 <div class="tv"><h2>THE ARENA</h2><p>Observe, écoute, réfléchis, joue !</p>
-<p>Écran public : seules les informations destinées à tous s’affichent ici. Aucune commande, aucune réponse secrète.</p>
-<p>En attente d’une partie…</p></div>
+<div id="tv-partie"><p>En attente d’une partie… L’animateur crée la partie, puis entrez son code ici une seule fois.</p>
+<form id="form-tv"><label for="tv-code">Code de la partie</label><input id="tv-code" inputmode="numeric" placeholder="Ex. : 123456"><button>Afficher la partie</button></form></div>
+<div id="tv-live" hidden><h3 id="tv-jeu"></h3><div class="code" id="tv-code-affiche"></div>
+<div id="tv-qr" style="text-align:center"></div><p id="tv-etat"></p>
+<h3>Participants</h3><ul id="tv-joueurs"></ul></div></div>
 <button class="sec" data-espace="accueil">Retour à l’accueil</button>
 </section>
 <section id="espace-participant" hidden>
@@ -88,7 +102,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <label for="prenom">Votre prénom ou pseudonyme</label>
 <input id="prenom" maxlength="24" autocomplete="name" placeholder="Ex. : Léa">
 <button>Rejoindre la salle d’attente</button></form>
-<p id="etat-participant" role="status"></p>
+<p id="etat-participant" role="status"></p><div id="participant-live" hidden><h3 id="participant-jeu"></h3><p id="participant-etat"></p><ul id="participant-joueurs"></ul></div>
 </section></main>
 <script>
 // Hors de Claude : sauvegarde dans le navigateur de l'appareil
@@ -768,8 +782,8 @@ window.FORMES={NIV,disposer,verifier,forme,etat:()=>D};
 <script src="vendor/qrcode_UTF8.js"></script>
 <script>
 // QR code de la partie (généré localement, sans Internet)
-window.ARENA_QR=function(code){
-  const zone=document.querySelector("#qr"),lien=document.querySelector("#qr-lien");
+window.ARENA_QR=function(code,zoneId,lienId){
+  const zone=document.querySelector(zoneId||"#qr"),lien=document.querySelector(lienId||"#qr-lien");
   if(!zone)return;
   const url=location.protocol.startsWith("http")?location.origin+"/jouer?code="+encodeURIComponent(code):"THE ARENA — code "+code;
   try{
@@ -825,14 +839,77 @@ if(fj)fj.onsubmit=e=>{e.preventDefault();
  if(JEUX.some(j=>j[0].toLowerCase()===nom.toLowerCase())){etat.textContent="Ce jeu est déjà au catalogue.";return}
  JEUX_PERSO.push({nom,cat});try{localStorage.setItem("arena-jeux-perso",JSON.stringify(JEUX_PERSO))}catch(err){}
  etat.textContent="« "+nom+" » ajouté au catalogue ("+cat+"). Rechargez la page pour le voir à l’accueil.";fj.reset()};
-document.querySelector("#form-rejoindre").onsubmit=e=>{
+
+// --- Parties en direct (animateur, télévision, participant) ---
+const ETATS={"attente":"En attente des participants","en-cours":"Partie en cours","pause":"Pause","terminee":"Partie terminée"};
+function remplirJoueurs(sel,partie,retirer){
+  const ul=document.querySelector(sel);if(!ul)return;ul.innerHTML="";
+  if(!partie.participants.length){const li=document.createElement("li");li.textContent="Aucun participant pour l’instant";ul.append(li);return}
+  partie.participants.forEach(j=>{const li=document.createElement("li");
+    li.textContent=j.prenom+" — "+j.points+" pts";
+    if(retirer){const b=document.createElement("button");b.className="sec";b.textContent="Retirer";
+      b.onclick=()=>fetch("/api/parties/"+partie.code+"/retirer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({participant:j.id})});
+      li.append(" ",b)}
+    ul.append(li)});
+}
+function suivre(code,afficher){
+  const source=new EventSource("/api/parties/"+code+"/evenements");
+  source.onmessage=e=>{try{afficher(JSON.parse(e.data))}catch(err){}};
+  return source;
+}
+const selJeu=document.querySelector("#anim-jeu");
+if(selJeu)JEUX.filter(([n,on])=>on&&ACTIFS[n]!==false).forEach(([n])=>{const o=document.createElement("option");o.textContent=n;selJeu.append(o)});
+let codeAnim=null,sourceAnim=null;
+const formAnim=document.querySelector("#form-anim");
+if(formAnim)formAnim.onsubmit=async e=>{e.preventDefault();
+  const r=await fetch("/api/parties",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({jeu:selJeu.value,niveau:document.querySelector("#anim-niveau").value,manches:document.querySelector("#anim-manches").value})});
+  const partie=await r.json();codeAnim=partie.code;
+  document.querySelector("#anim-partie").hidden=false;
+  const afficher=p=>{document.querySelector("#anim-titre").textContent=p.jeu+" — "+p.niveau;
+    document.querySelector("#anim-code").textContent=p.code;
+    document.querySelector("#anim-etat").textContent=ETATS[p.etat]+" · Manche "+p.manche+"/"+p.manches;
+    remplirJoueurs("#anim-joueurs",p,true)};
+  afficher(partie);window.ARENA_QR(partie.code,"#anim-qr",null);
+  if(sourceAnim)sourceAnim.close();sourceAnim=suivre(partie.code,afficher);
+};
+[["#anim-demarrer","demarrer"],["#anim-pause","pause"],["#anim-reprendre","reprendre"],["#anim-manche","manche"],["#anim-terminer","terminer"]]
+.forEach(([sel,action])=>{const b=document.querySelector(sel);if(b)b.onclick=()=>{if(codeAnim)
+  fetch("/api/parties/"+codeAnim+"/controle",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action})})}});
+let sourceTv=null;
+const formTv=document.querySelector("#form-tv");
+function afficherTv(code){
+  document.querySelector("#tv-partie").hidden=true;document.querySelector("#tv-live").hidden=false;
+  window.ARENA_QR(code,"#tv-qr",null);
+  const afficher=p=>{document.querySelector("#tv-jeu").textContent=p.jeu+" — "+p.niveau;
+    document.querySelector("#tv-code-affiche").textContent=p.code;
+    document.querySelector("#tv-etat").textContent=ETATS[p.etat]+" · Manche "+p.manche+"/"+p.manches;
+    remplirJoueurs("#tv-joueurs",p,false)};
+  fetch("/api/parties/"+code).then(r=>r.json()).then(p=>{if(!p.erreur)afficher(p)});
+  if(sourceTv)sourceTv.close();sourceTv=suivre(code,afficher);
+}
+if(formTv)formTv.onsubmit=e=>{e.preventDefault();const c=document.querySelector("#tv-code").value.trim();if(c)afficherTv(c)};
+if(location.pathname.replace(/\/+$/,"").endsWith("/tv")&&codeUrl)afficherTv(codeUrl);
+document.querySelector("#form-rejoindre").onsubmit=async e=>{
   e.preventDefault();
   const code=document.querySelector("#code-partie").value.trim();
   const prenom=document.querySelector("#prenom").value.trim();
   const etat=document.querySelector("#etat-participant");
   if(!code||!prenom){etat.textContent="Entrez le code de la partie et votre prénom.";return}
-  try{localStorage.setItem("arena-participant",JSON.stringify({code,prenom}))}catch(err){}
-  etat.textContent="Bienvenue "+prenom+" ! Code "+code+" enregistré sur cet appareil. La connexion en direct à la partie arrive à l’étape de synchronisation.";
+  let appareil=localStorage.getItem("arena-appareil");
+  if(!appareil){appareil=(crypto.randomUUID?crypto.randomUUID():String(Date.now()));localStorage.setItem("arena-appareil",appareil)}
+  try{
+    const r=await fetch("/api/parties/"+encodeURIComponent(code)+"/rejoindre",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prenom,appareil})});
+    const rep=await r.json();
+    if(!r.ok){etat.textContent=rep.erreur||"Impossible de rejoindre. Vérifiez le code.";return}
+    try{localStorage.setItem("arena-participant",JSON.stringify({code,prenom}))}catch(err){}
+    etat.textContent="Bienvenue "+prenom+" ! Vous êtes dans la salle d’attente.";
+    document.querySelector("#participant-live").hidden=false;
+    const afficher=p=>{document.querySelector("#participant-jeu").textContent=p.jeu+" — "+p.niveau;
+      document.querySelector("#participant-etat").textContent=ETATS[p.etat]+" · Manche "+p.manche+"/"+p.manches;
+      remplirJoueurs("#participant-joueurs",p,false)};
+    afficher(rep.partie);suivre(code,afficher);
+  }catch(err){etat.textContent="Serveur injoignable. Vérifiez que vous êtes sur le même réseau que l’animateur."}
 };
 })();
 </script>
