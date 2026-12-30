@@ -886,7 +886,7 @@ function zoneManche(sel,p,mode){
   const z=document.querySelector(sel);if(!z)return;
   const mc=p.mancheEnCours;
   if(!mc){z.innerHTML="";mancheVue=null;return}
-  const cle=p.code+"-"+p.manche+"-"+mc.debut+"-"+(mc.close?"c":"o")+"-"+mc.reponsesRecues;
+  const cle=p.code+"-"+p.manche+"-"+mc.debut+"-"+(mc.phase||"")+"-"+(mc.close?"c":"o")+"-"+mc.reponsesRecues;
   if(mode==="participant"&&mancheVue===cle)return;
   if(mode==="participant")mancheVue=cle;
   z.innerHTML="";
@@ -934,6 +934,41 @@ function zoneManche(sel,p,mode){
       z.append(b);
     }else if(mode==="participant"&&deja&&!mc.close){info.textContent="Voiture arrêtée ! En attente des résultats…"}
   }
+
+  if(mc.type==="espion"){
+    const phases={indice:"Phase : indices",libre:"Phase : discussion libre — qui soupçonnez-vous ?",vote:"Phase : vote secret — qui est l’espion ?",chance:"L’espion démasqué tente de deviner le mot…"};
+    const ph=document.createElement("p");ph.textContent=mc.close?mc.issue:phases[mc.phase]||"";z.append(ph);
+    (mc.indices||[]).forEach(x=>{const d=document.createElement("p");d.textContent=x.prenom+" : « "+x.texte+" »";z.append(d)});
+    (mc.accusations||[]).forEach(x=>{const d=document.createElement("p");d.textContent=x.prenom+" soupçonne "+x.soupconne;z.append(d)});
+    if(mc.close){const d=document.createElement("p");d.className="q";
+      d.textContent="Mot : "+mc.mot+" · Espion : "+(mc.espions||[]).join(", ");z.append(d)}
+    if(mode==="participant"&&!mc.close){
+      const role=document.createElement("p");role.style.fontWeight="700";z.append(role);
+      fetch("/api/parties/"+codeParticipant+"/prive?participant="+encodeURIComponent(moiParticipant))
+        .then(r=>r.json()).then(r=>{role.textContent=r.texte||""}).catch(()=>{});
+      const deja=mc.ontRepondu.includes(moiParticipant);
+      if(deja){info.textContent="Réponse envoyée ! En attente des autres…"}
+      else if(mc.phase==="indice"||mc.phase==="chance"){
+        const inp=document.createElement("input");
+        inp.placeholder=mc.phase==="indice"?"Votre indice (un mot ou une courte phrase)":"Quel est le mot secret ?";
+        const b=document.createElement("button");b.textContent="Envoyer";
+        b.onclick=async()=>{const r=await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({participant:moiParticipant,valeur:inp.value})});
+          const rep=await r.json();if(!r.ok){info.textContent=rep.erreur||"Refusé";return}
+          b.disabled=true;inp.disabled=true;info.textContent="Réponse envoyée !"};
+        z.append(inp,b);
+      }else if(mc.phase==="libre"||mc.phase==="vote"){
+        p.participants.filter(j=>j.id!==moiParticipant).forEach(j=>{
+          const b=document.createElement("button");b.textContent="Soupçonner "+j.prenom;b.className="sec";
+          b.onclick=async()=>{await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({participant:moiParticipant,valeur:j.id})});
+            z.querySelectorAll("button").forEach(x=>x.disabled=true);info.textContent="Réponse envoyée !"};
+          z.append(b)});
+        if(mc.phase==="libre"){const b=document.createElement("button");b.textContent="Personne pour l’instant";b.className="sec";
+          b.onclick=async()=>{await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({participant:moiParticipant,valeur:""})});
+            z.querySelectorAll("button").forEach(x=>x.disabled=true);info.textContent="Réponse envoyée !"};
+          z.append(b)}
+      }
+    }
+  }
   if(mc.close&&mc.resultats&&mc.resultats.length){
     const ul=document.createElement("ul");
     mc.resultats.forEach(r=>{const li=document.createElement("li");
@@ -947,6 +982,7 @@ if(btnLancer)btnLancer.onclick=async()=>{
   const mel=a=>a.map(x=>[Math.random(),x]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
   let corps=null;
   if(partieAnim.jeu==="Réflexe")corps={type:"reflexe"};
+  else if(partieAnim.jeu==="L’Espion")corps={type:"espion"};
   else if(partieAnim.jeu==="Le Grand Défi des devinettes"&&window.DEVINE){
     const niv={"Facile":0,"Intermédiaire":1,"Expert":2}[partieAnim.niveau];
     const banque=window.DEVINE.BASE.filter(x=>x.n===niv);

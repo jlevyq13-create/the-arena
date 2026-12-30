@@ -45,9 +45,21 @@ function vuePublique(p) {
       type: mc.type, question: mc.question, options: mc.options || null,
       cible: mc.cible != null ? mc.cible : null, vitesse: mc.vitesse || null,
       duree: mc.duree, debut: mc.debut, close: !!mc.close,
-      reponsesRecues: Object.keys(mc.reponses).length,
-      ontRepondu: Object.keys(mc.reponses),
+      reponsesRecues: Object.keys(mc.type === "espion" ? mc.saisies : mc.reponses).length,
+      ontRepondu: Object.keys(mc.type === "espion" ? mc.saisies : mc.reponses),
     };
+    if (mc.type === "espion") {
+      const nom = id => (p.participants.find(x => x.id === id) || {}).prenom || "?";
+      v.mancheEnCours.phase = mc.phase;
+      v.mancheEnCours.categorie = mc.categorie;
+      v.mancheEnCours.indices = Object.entries(mc.indices || {}).map(([id, t]) => ({ prenom: nom(id), texte: t }));
+      v.mancheEnCours.accusations = Object.entries(mc.accusations || {}).filter(([, v2]) => v2).map(([id, v2]) => ({ prenom: nom(id), soupconne: nom(v2) }));
+      if (mc.close) {
+        v.mancheEnCours.mot = mc.mot;
+        v.mancheEnCours.espions = mc.espions.map(nom);
+        v.mancheEnCours.issue = mc.issue;
+      }
+    }
     // La bonne réponse et les gains ne sont révélés qu'à la clôture.
     if (mc.close) {
       v.mancheEnCours.bonne = mc.bonne != null ? mc.bonne : null;
@@ -59,9 +71,57 @@ function vuePublique(p) {
   }
   return v;
 }
+const ESPION_CATS = {
+  Animaux: "Lion Éléphant Crocodile Girafe Dauphin Papillon Aigle Serpent",
+  Alimentation: "Pizza Chocolat Banane Hamburger Fromage Glace Spaghetti",
+  Objets: "Téléphone Ordinateur Montre Parapluie Miroir Télévision Chaise",
+  Lieux: "École Hôpital Plage Aéroport Restaurant Cinéma Bibliothèque",
+  Transports: "Avion Autobus Train Bateau Moto Vélo Hélicoptère",
+  Métiers: "Médecin Enseignant Pompier Pilote Cuisinier Policier",
+  Sports: "Football Basketball Tennis Natation Boxe Volleyball",
+  Difficiles: "Boussole Sablier Apiculteur Phare Ombre Silence Horloger Mirage",
+};
+const net = x => String(x).toLowerCase().normalize("NFD").replace(/[^a-z]/g, "");
+function finirEspion(p, pris, trouve) {
+  const mc = p.mancheEnCours;
+  mc.issue = pris
+    ? (p.participants.find(x => x.id === pris) || {}).prenom + " démasqué. " + (trouve ? "Il devine le mot : l’espion gagne." : "Les agents gagnent.")
+    : "L’espion n’est pas identifié : il gagne.";
+  for (const part of p.participants) {
+    const estEspion = mc.espions.includes(part.id);
+    const gains = estEspion ? (part.id !== pris ? 150 : trouve ? 200 : 0)
+      : (mc.espions.includes(mc.votes[part.id]) ? 100 : 0);
+    mc.reponses[part.id] = { valeur: mc.votes[part.id] || null, gains };
+  }
+  mc.close = true;
+  for (const [id, r] of Object.entries(mc.reponses)) {
+    const part = p.participants.find(x => x.id === id);
+    if (part) part.points += r.gains;
+  }
+}
+function avancerEspion(p) {
+  const mc = p.mancheEnCours;
+  if (!mc || mc.type !== "espion" || mc.close) return;
+  if (mc.phase === "indice") { mc.indices = { ...mc.saisies }; mc.saisies = {}; mc.phase = "libre"; }
+  else if (mc.phase === "libre") { mc.accusations = { ...mc.saisies }; mc.saisies = {}; mc.phase = "vote"; }
+  else if (mc.phase === "vote") {
+    mc.votes = { ...mc.saisies }; mc.saisies = {};
+    const compte = {};
+    for (const v of Object.values(mc.votes)) if (v) compte[v] = (compte[v] || 0) + 1;
+    mc.compte = compte;
+    const max = Math.max(0, ...Object.values(compte));
+    const tete = Object.keys(compte).filter(x => compte[x] === max);
+    if (tete.length === 1 && mc.espions.includes(tete[0])) { mc.pris = tete[0]; mc.phase = "chance"; }
+    else finirEspion(p, null, false);
+  }
+  else if (mc.phase === "chance") {
+    finirEspion(p, mc.pris, net(mc.saisies[mc.pris] || "") === net(mc.mot));
+  }
+}
 function cloreManche(p) {
   const mc = p.mancheEnCours;
   if (!mc || mc.close) return;
+  if (mc.type === "espion") { avancerEspion(p); return; }
   mc.close = true;
   for (const [id, r] of Object.entries(mc.reponses)) {
     const part = p.participants.find(x => x.id === id);
@@ -143,7 +203,20 @@ async function api(req, res, url) {
   if (sous === "/manche" && req.method === "POST") {
     const b = await corps(req);
     cloreManche(p);
-    if (b.type === "reflexe") {
+    if (b.type === "espion") {
+      if (p.participants.length < 3) return json(res, 409, { erreur: "L’Espion demande au moins 3 participants connectés." });
+      const cats = Object.keys(ESPION_CATS).filter(c => p.niveau === "Expert" ? c === "Difficiles" : c !== "Difficiles");
+      const categorie = cats[crypto.randomInt(cats.length)];
+      const mots = ESPION_CATS[categorie].split(" ");
+      const espion = p.participants[crypto.randomInt(p.participants.length)];
+      p.mancheEnCours = {
+        type: "espion", phase: "indice", categorie,
+        question: "🕵️ L’Espion — catégorie : " + categorie,
+        mot: mots[crypto.randomInt(mots.length)], espions: [espion.id],
+        indices: {}, accusations: {}, votes: {}, saisies: {}, reponses: {},
+        duree: 300, debut: Date.now(), close: false,
+      };
+    } else if (b.type === "reflexe") {
       const vitesses = { "Facile": 8, "Intermédiaire": 12, "Expert": 18 }; // % de piste par seconde
       p.mancheEnCours = {
         type: "reflexe", question: "Arrêtez la voiture dans la zone d'arrêt !",
@@ -173,6 +246,26 @@ async function api(req, res, url) {
     if (!mc || mc.close) return json(res, 409, { erreur: "Aucune manche en cours." });
     const part = p.participants.find(x => x.id === b.participant);
     if (!part) return json(res, 404, { erreur: "Participant introuvable." });
+    if (mc.type === "espion") {
+      if (mc.saisies[part.id] != null) return json(res, 409, { erreur: "Réponse déjà envoyée." });
+      const v = b.valeur;
+      if (mc.phase === "indice") {
+        if (!net(v)) return json(res, 400, { erreur: "Donnez un indice." });
+        if (!mc.espions.includes(part.id) && net(v).includes(net(mc.mot)))
+          return json(res, 400, { erreur: "Votre indice contient le mot secret !" });
+      } else if (mc.phase === "chance") {
+        if (part.id !== mc.pris) return json(res, 403, { erreur: "Seul l’espion démasqué peut deviner." });
+        if (!net(v)) return json(res, 400, { erreur: "Proposez un mot." });
+      } else if (mc.phase === "libre" || mc.phase === "vote") {
+        if (v && !p.participants.some(x => x.id === v)) return json(res, 400, { erreur: "Choix invalide." });
+        if (mc.phase === "vote" && !v) return json(res, 400, { erreur: "Votez pour quelqu’un." });
+      }
+      mc.saisies[part.id] = v;
+      const attendus = mc.phase === "chance" ? 1 : p.participants.length;
+      if (Object.keys(mc.saisies).length >= attendus) avancerEspion(p);
+      sauvegarder(); diffuser(p.code);
+      return json(res, 200, { recue: true, close: mc.close, phase: mc.phase });
+    }
     if (mc.reponses[part.id]) return json(res, 409, { erreur: "Réponse déjà envoyée." });
     const ecoule = (Date.now() - mc.debut) / 1000;
     if (ecoule > mc.duree + 2) return json(res, 409, { erreur: "Temps écoulé." });
@@ -195,6 +288,17 @@ async function api(req, res, url) {
     p.participants = p.participants.filter(x => x.id !== b.participant);
     sauvegarder(); diffuser(p.code);
     return json(res, 200, vuePublique(p));
+  }
+
+  if (sous === "/prive" && req.method === "GET") {
+    const id = new URL(req.url, "http://x").searchParams.get("participant");
+    const mc = p.mancheEnCours;
+    if (!mc || mc.type !== "espion" || !p.participants.some(x => x.id === id))
+      return json(res, 404, { erreur: "Aucune information privée." });
+    const estEspion = mc.espions.includes(id);
+    return json(res, 200, estEspion
+      ? { role: "espion", texte: "🕵️ Tu es l’ESPION. Découvre le mot secret sans te faire démasquer ! Catégorie : " + mc.categorie }
+      : { role: "agent", texte: "Tu es un AGENT. Ton mot secret : " + mc.mot + ". Ne le révèle pas directement !" });
   }
 
   if (sous === "/evenements" && req.method === "GET") {
