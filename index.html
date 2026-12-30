@@ -759,7 +759,7 @@ function menu(){clearInterval(tic);fin=null;Z.replaceChildren();el("button","Ret
 function jouer(n,reprise){clearInterval(tic);const L=NIV[n],V=disposer(n);if(!reprise||!D.cours)D.cours={n,t:60,ps:V.ps};const C=D.cours;fin=null;sel=0;ordre=C.ps.map((_,i)=>i);sauver();
  Z.replaceChildren();el("button","Liste des figures",Z,menu).className="sec";el("h2",(n+1)+". "+L.nom);const chrono=el("p","⏱ "+C.t+" s");chrono.id="chrono";
  const NS="http://www.w3.org/2000/svg",svg=document.createElementNS(NS,"svg");svg.setAttribute("viewBox",`-.2 -.2 ${V.W+.4} ${V.H+.4}`);svg.style.cssText="display:block;width:100%;max-width:560px;max-height:75vh;margin:auto;touch-action:none;background:repeating-linear-gradient(177deg,#e8813a 0 14px,#dd722f 14px 19px,#ee8c45 19px 33px);border-radius:12px";Z.append(svg);
- const barre=el("p");el("button","⟳ Tourner",barre,()=>changer(p=>{if(p.m)p.r=(p.r+1)%4;else p.r=(p.r+1)%4}));el("button","⇋ Retourner",barre,()=>changer(p=>{p.m^=1;p.r=(4-p.r)%4}));el("button","Valider",barre,()=>controle());
+ const barre=el("p");el("button","⟳ Horaire",barre,()=>changer(p=>p.r=(p.r+1)%4));el("button","⟲ Antihoraire",barre,()=>changer(p=>p.r=(p.r+3)%4));el("button","⇋ Retourner",barre,()=>changer(p=>{p.m^=1;p.r=(4-p.r)%4}));el("button","Valider",barre,()=>controle());
  const msg=el("p");msg.id="fmsg";el("p",etat).id="fetat";
  const tri=(x,y,k)=>{const c=[[x,y],[x+1,y],[x+1,y+1],[x,y+1]];return[c[k],c[(k+1)%4],[x+.5,y+.5]]};
  const chemin=(u,x,y)=>u.map(a=>"M"+tri(a[0]+x,a[1]+y,a[2]).join("L")+"Z").join("");
@@ -1164,13 +1164,15 @@ function zoneManche(sel,p,mode){
         if(!F.permis(fig.n,ps,sel)){Object.assign(q,av);info.textContent="Cette pièce ne rentre pas à cet endroit."}
         dessin()};
       const barre=document.createElement("p");
-      const bT=document.createElement("button");bT.textContent="⟳ Tourner";
+      const bT=document.createElement("button");bT.textContent="⟳ Horaire";
       bT.onclick=()=>changer(q=>q.r=(q.r+1)%4);
+      const bA=document.createElement("button");bA.textContent="⟲ Antihoraire";
+      bA.onclick=()=>changer(q=>q.r=(q.r+3)%4);
       const bR=document.createElement("button");bR.textContent="⇋ Retourner";
       bR.onclick=()=>changer(q=>{q.m^=1;q.r=(4-q.r)%4});
       const bV=document.createElement("button");bV.textContent="Valider";
       bV.onclick=()=>envoyer(true);
-      barre.append(bT,bR,bV);z.append(barre);
+      barre.append(bT,bA,bR,bV);z.append(barre);
       let drag=null;const pt=e=>new DOMPoint(e.clientX,e.clientY)
         .matrixTransform(svg.getScreenCTM().inverse());
       svg.onpointerdown=e=>{const i=e.target.dataset.i;if(fini||i==null||drag)return;
