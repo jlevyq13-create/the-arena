@@ -1,0 +1,1 @@
+{"description":"THE ARENA — plateforme de jeux de groupe en salle : déduction, observation, écoute, logique, puzzles et quiz.","main":"serveur.js","name":"the-arena","private":true,"scripts":{"start":"node serveur.js"},"version":"1.0.0"}
