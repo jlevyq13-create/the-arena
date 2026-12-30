@@ -131,7 +131,7 @@ function avancerEspion(p) {
   }
 }
 const LYNX_F = "🍎 🍌 🍇 🚗 ⚽ 📘 🎩 🐶 🐱 🌻 🔑 🎈".split(" ");
-const LYNX_NIV = [{ c: 5, l: 5, d: 5, o: 9, vue: 7 }, { c: 6, l: 6, d: 7, o: 14, vue: 6 }, { c: 6, l: 7, d: 10, o: 20, vue: 4 }];
+const LYNX_NIV = [{ c: 5, l: 5, d: 5, o: 9, vue: 15 }, { c: 6, l: 6, d: 7, o: 14, vue: 12 }, { c: 6, l: 7, d: 10, o: 20, vue: 10 }]; // mémorisation : au moins 10 s (règle de Jean)
 const LYNX_INTRUS = [[["😀","😃"],["🕐","🕑"],["🌕","🌖"]],[["😃","😄"],["🕒","🕞"],["😐","😑"]],[["😄","😁"],["🕙","🕥"],["🌗","🌘"]]];
 const melange = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
 function genererLynx(p) {
@@ -287,7 +287,7 @@ async function api(req, res, url) {
       };
     } else return json(res, 400, { erreur: "Manche invalide" });
     // Épreuve Mémoire : l'image s'arrête automatiquement après le temps
-    // de mémorisation du niveau (Facile 7 s, Intermédiaire 6 s, Expert 4 s).
+    // de mémorisation du niveau (Facile 15 s, Intermédiaire 12 s, Expert 10 s).
     if (p.mancheEnCours.type === "lynx" && p.mancheEnCours.phase === "voir") {
       const mc = p.mancheEnCours;
       setTimeout(() => {
