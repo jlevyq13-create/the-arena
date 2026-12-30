@@ -1031,6 +1031,25 @@ function zoneManche(sel,p,mode){
       if(mc.close)info.textContent="Solution : suivez les numéros dans l’ordre.";
     }
   }
+
+  if(mc.type==="anneaux"&&window.ANNEAUX){
+    const deja=mc.ontRepondu.includes(moiParticipant);
+    if(mode==="participant"&&!mc.close&&!deja){
+      const f={L:mc.L,etats:{}};
+      const envoi=async v=>{
+        const e=f.etats[moiParticipant]||{};
+        await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({participant:moiParticipant,valeur:JSON.stringify({fini:v==="fini",coups:e.coups||0,aides:e.aides||0})})});
+        info.textContent="Réponse envoyée ! En attente des autres…";
+      };
+      window.ANNEAUX.trace(f,z,envoi,moiParticipant,()=>{cleAffichee="";zoneManche(p,mode)});
+      const b=document.createElement("button");b.textContent="Abandonner";b.className="sec";
+      b.onclick=()=>envoi("abandon");z.append(b);
+    }else{
+      window.ANNEAUX.trace({L:mc.L,etats:{}},z,null,null,null);
+      if(mode==="participant"&&deja&&!mc.close)info.textContent="Réponse envoyée ! En attente des autres…";
+    }
+  }
   if(mc.close&&mc.resultats&&mc.resultats.length){
     const ul=document.createElement("ul");
     mc.resultats.forEach(r=>{const li=document.createElement("li");
@@ -1046,6 +1065,11 @@ if(btnLancer)btnLancer.onclick=async()=>{
   if(partieAnim.jeu==="Réflexe")corps={type:"reflexe"};
   else if(partieAnim.jeu==="L’Espion")corps={type:"espion"};
   else if(partieAnim.jeu==="L’Œil de Lynx")corps={type:"lynx"};
+  else if(partieAnim.jeu==="Anneaux enchevêtrés"){
+    const niv={"Facile":0,"Intermédiaire":1,"Expert":2}[partieAnim.niveau]||0;
+    const seeds=window.ANNEAUX.SEEDS[niv];
+    corps={type:"anneaux",niv,L:window.ANNEAUX.make(niv,seeds[Math.random()*seeds.length|0])};
+  }
   else if(partieAnim.jeu==="Le Trait impossible"){
     const niv={"Facile":0,"Intermédiaire":1,"Expert":2}[partieAnim.niveau]||0;
     const figs=window.TRAIT.FIG.filter(f=>f.niv===niv);

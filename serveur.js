@@ -60,6 +60,10 @@ function vuePublique(p) {
       }
       if (mc.close) v.mancheEnCours.sol = mc.sol;
     }
+    if (mc.type === "anneaux") {
+      v.mancheEnCours.L = mc.L;
+      v.mancheEnCours.niv = mc.niv;
+    }
     if (mc.type === "trait") {
       v.mancheEnCours.figure = mc.figure;
       if (mc.close) v.mancheEnCours.sol = mc.sol;
@@ -258,7 +262,16 @@ async function api(req, res, url) {
   if (sous === "/manche" && req.method === "POST") {
     const b = await corps(req);
     cloreManche(p);
-    if (b.type === "trait") {
+    if (b.type === "anneaux") {
+      if (!b.L || !Array.isArray(b.L.rings) || !Array.isArray(b.L.links))
+        return json(res, 400, { erreur: "Puzzle invalide." });
+      p.mancheEnCours = {
+        type: "anneaux", L: b.L, niv: b.niv || 0,
+        question: "⭕ Anneaux enchevêtrés : tournez les anneaux pour défaire tous les liens. " +
+          "La perle blanche est libre; la perle de couleur attend l’anneau de sa couleur.",
+        duree: 180, debut: Date.now(), reponses: {}, close: false,
+      };
+    } else if (b.type === "trait") {
       if (!b.figure || !Array.isArray(b.figure.P) || !Array.isArray(b.figure.E) || !Array.isArray(b.sol))
         return json(res, 400, { erreur: "Figure invalide." });
       p.mancheEnCours = {
@@ -352,6 +365,19 @@ async function api(req, res, url) {
     const ecoule = (Date.now() - mc.debut) / 1000;
     if (ecoule > mc.duree + 2) return json(res, 409, { erreur: "Temps écoulé." });
     let gains = 0;
+    if (mc.type === "anneaux") {
+      let d = {};
+      try { d = JSON.parse(b.valeur); } catch { d = { fini: b.valeur === "fini" }; }
+      const coups = Math.max(0, Math.min(999, parseInt(d.coups) || 0));
+      const aides = Math.max(0, Math.min(99, parseInt(d.aides) || 0));
+      gains = d.fini ? Math.max(10, 100 * ((mc.niv || 0) + 1) +
+        Math.round(50 * Math.max(0, 1 - ecoule / mc.duree)) -
+        Math.min(30, coups) - 20 * aides) : 0;
+      mc.reponses[part.id] = { valeur: d.fini ? "fini" : "abandon", gains, ecoule: Math.round(ecoule * 10) / 10 };
+      if (p.participants.length && Object.keys(mc.reponses).length >= p.participants.length) cloreManche(p);
+      sauvegarder(); diffuser(p.code);
+      return json(res, 200, { recue: true, close: mc.close });
+    }
     if (mc.type === "trait") {
       const cle = (a, b) => a < b ? a + "-" + b : b + "-" + a;
       const c = String(b.valeur).split(",").map(Number);
