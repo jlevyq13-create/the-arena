@@ -60,6 +60,10 @@ function vuePublique(p) {
       }
       if (mc.close) v.mancheEnCours.sol = mc.sol;
     }
+    if (mc.type === "trait") {
+      v.mancheEnCours.figure = mc.figure;
+      if (mc.close) v.mancheEnCours.sol = mc.sol;
+    }
     if (mc.type === "espion") {
       const nom = id => (p.participants.find(x => x.id === id) || {}).prenom || "?";
       v.mancheEnCours.phase = mc.phase;
@@ -254,7 +258,16 @@ async function api(req, res, url) {
   if (sous === "/manche" && req.method === "POST") {
     const b = await corps(req);
     cloreManche(p);
-    if (b.type === "lynx") {
+    if (b.type === "trait") {
+      if (!b.figure || !Array.isArray(b.figure.P) || !Array.isArray(b.figure.E) || !Array.isArray(b.sol))
+        return json(res, 400, { erreur: "Figure invalide." });
+      p.mancheEnCours = {
+        type: "trait", figure: b.figure, sol: b.sol, essais: {},
+        question: "✏️ Le Trait impossible — " + (b.figure.nom || "Figure") +
+          " : tracez toute la figure d’un seul trait, sans lever le doigt ni repasser sur un segment !",
+        duree: 90, debut: Date.now(), reponses: {}, close: false,
+      };
+    } else if (b.type === "lynx") {
       p.mancheEnCours = genererLynx(p);
     } else if (b.type === "espion") {
       if (p.participants.length < 3) return json(res, 409, { erreur: "L’Espion demande au moins 3 participants connectés." });
@@ -330,10 +343,31 @@ async function api(req, res, url) {
       sauvegarder(); diffuser(p.code);
       return json(res, 200, { recue: true, close: mc.close, phase: mc.phase });
     }
+    if (mc.type === "trait" && b.valeur === "erreur") {
+      mc.essais[part.id] = (mc.essais[part.id] || 0) + 1;
+      sauvegarder();
+      return json(res, 200, { recue: true, essais: mc.essais[part.id] });
+    }
     if (mc.reponses[part.id]) return json(res, 409, { erreur: "Réponse déjà envoyée." });
     const ecoule = (Date.now() - mc.debut) / 1000;
     if (ecoule > mc.duree + 2) return json(res, 409, { erreur: "Temps écoulé." });
     let gains = 0;
+    if (mc.type === "trait") {
+      const cle = (a, b) => a < b ? a + "-" + b : b + "-" + a;
+      const c = String(b.valeur).split(",").map(Number);
+      const E = mc.figure.E;
+      const ok = b.valeur !== "abandon" && c.length === E.length + 1 &&
+        new Set(c.slice(1).map((x, i) => cle(c[i], x))).size === E.length &&
+        c.slice(1).every((x, i) => E.includes(cle(c[i], x)));
+      if (b.valeur !== "abandon" && !ok) return json(res, 400, { erreur: "Tracé invalide." });
+      gains = ok ? 100 * ((mc.figure.niv || 0) + 1) +
+        Math.round(50 * Math.max(0, 1 - ecoule / mc.duree)) -
+        10 * Math.min(3, mc.essais[part.id] || 0) : 0;
+      mc.reponses[part.id] = { valeur: b.valeur, gains, ecoule: Math.round(ecoule * 10) / 10 };
+      if (p.participants.length && Object.keys(mc.reponses).length >= p.participants.length) cloreManche(p);
+      sauvegarder(); diffuser(p.code);
+      return json(res, 200, { recue: true, close: mc.close });
+    }
     if (mc.type === "lynx") {
       if (mc.phase === "voir") return json(res, 409, { erreur: "Mémorisez d’abord l’image." });
       const choix = [...new Set(String(b.valeur).split(",").filter(x => x !== ""))];

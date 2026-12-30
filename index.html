@@ -1013,6 +1013,24 @@ function zoneManche(sel,p,mode){
         z.append(b)});
     }
   }
+
+  if(mc.type==="trait"&&window.TRAIT){
+    const f={...mc.figure,sol:mc.sol||[]};
+    const deja=mc.ontRepondu.includes(moiParticipant);
+    if(mode==="participant"&&!mc.close&&!deja){
+      const envoi=async v=>{
+        const r=await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({participant:moiParticipant,valeur:v})});
+        if(v!=="erreur"&&r.ok)info.textContent="Figure envoyée ! En attente des autres…";
+      };
+      window.TRAIT.trace(f,z,envoi,moiParticipant,()=>{cleAffichee="";zoneManche(p,mode)},false);
+      const b=document.createElement("button");b.textContent="Abandonner";b.className="sec";
+      b.onclick=()=>envoi("abandon");z.append(b);
+    }else{
+      window.TRAIT.trace(f,z,null,null,null,mc.close);
+      if(mode==="participant"&&deja&&!mc.close)info.textContent="Réponse envoyée ! En attente des autres…";
+      if(mc.close)info.textContent="Solution : suivez les numéros dans l’ordre.";
+    }
+  }
   if(mc.close&&mc.resultats&&mc.resultats.length){
     const ul=document.createElement("ul");
     mc.resultats.forEach(r=>{const li=document.createElement("li");
@@ -1028,6 +1046,12 @@ if(btnLancer)btnLancer.onclick=async()=>{
   if(partieAnim.jeu==="Réflexe")corps={type:"reflexe"};
   else if(partieAnim.jeu==="L’Espion")corps={type:"espion"};
   else if(partieAnim.jeu==="L’Œil de Lynx")corps={type:"lynx"};
+  else if(partieAnim.jeu==="Le Trait impossible"){
+    const niv={"Facile":0,"Intermédiaire":1,"Expert":2}[partieAnim.niveau]||0;
+    const figs=window.TRAIT.FIG.filter(f=>f.niv===niv);
+    const f=(figs.length?figs:window.TRAIT.FIG)[Math.random()*(figs.length||window.TRAIT.FIG.length)|0];
+    corps={type:"trait",figure:{nom:f.nom,P:f.P,E:f.E,niv:f.niv},sol:f.sol};
+  }
   else if(partieAnim.jeu==="Le Grand Défi des devinettes"&&window.DEVINE){
     const niv={"Facile":0,"Intermédiaire":1,"Expert":2}[partieAnim.niveau];
     const banque=window.DEVINE.BASE.filter(x=>x.n===niv);
