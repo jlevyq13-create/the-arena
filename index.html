@@ -55,7 +55,10 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <p>Gestion de la plateforme, sans intervenir dans une partie en cours.</p>
 <button class="sec" id="admin-devinettes">Gérer les devinettes</button>
 <button class="sec" id="admin-test">Mode test et simulateur de participants</button>
-<p>À venir dans cette étape : tableau de bord, activation des jeux, catégories et niveaux, statistiques et paramètres généraux.</p>
+<h3>Tableau de bord</h3><div id="admin-stats" class="g"></div>
+<h3>Activation des jeux</h3><p>Un jeu désactivé disparaît des choix offerts aux participants. Le changement s’applique au rechargement de l’accueil.</p>
+<div id="admin-jeux"></div>
+<p>À venir : catégories et niveaux détaillés, statistiques des parties, paramètres généraux.</p>
 </section>
 <section id="espace-animateur" hidden>
 <button class="sec" data-espace="accueil">Retour à l’accueil</button>
@@ -90,7 +93,8 @@ if(!window.claude)window.claude={use:async nom=>nom==="user"?{id:async()=>"local
 <script>
 const JEUX=[["Mon Correspondant",true,"Déduction et social"],["L’Œil de Lynx",true,"Observation"],["Son Mystère",true,"Écoute"],["L’Espion",true,"Déduction et bluff"],["Le Trait impossible",true,"Logique et tracé"],["Anneaux enchevêtrés",true,"Puzzle"],["Le Grand Défi des devinettes",true,"Quiz"],["Réflexe",false,"Rapidité"]];
 const $=s=>document.querySelector(s);let db=null,uid=null,parties=[],courante=null;
-for(const[n,on,cat]of JEUX){const li=document.createElement("li");li.textContent=n+" — "+cat;if(on)li.className="on";const s=document.createElement("span");s.textContent=on?"En test":"Bientôt";li.append(s);const b=document.createElement("button");b.textContent=on?"Voir "+n:"Pas encore construit";b.disabled=!on;const k=JEUX.findIndex(j=>j[0]===n);b.onclick=()=>window.lancer(k);li.append(b);if(k===1){b.remove();["Différences","Mémoire","Intrus"].forEach((t,ep)=>{const c=document.createElement("button");c.textContent="Épreuve "+(ep+1)+" : "+t;c.onclick=()=>window.lancer(1,ep);li.append(c)})}if(k===6){const c=document.createElement("button");c.textContent="Gérer les devinettes";c.onclick=()=>window.DEVINE.admin();li.append(c)}$("#jeux").append(li)}
+const ACTIFS=(()=>{try{return JSON.parse(localStorage.getItem("arena-jeux-actifs"))||{}}catch(e){return{}}})();
+for(const[n,on0,cat]of JEUX){const on=on0&&ACTIFS[n]!==false;const li=document.createElement("li");li.textContent=n+" — "+cat+(on0&&!on?" (désactivé)":"");if(on)li.className="on";const s=document.createElement("span");s.textContent=on?"En test":"Bientôt";li.append(s);const b=document.createElement("button");b.textContent=on?"Voir "+n:"Pas encore construit";b.disabled=!on;const k=JEUX.findIndex(j=>j[0]===n);b.onclick=()=>window.lancer(k);li.append(b);if(k===1){b.remove();["Différences","Mémoire","Intrus"].forEach((t,ep)=>{const c=document.createElement("button");c.textContent="Épreuve "+(ep+1)+" : "+t;c.onclick=()=>window.lancer(1,ep);li.append(c)})}if(k===6){const c=document.createElement("button");c.textContent="Gérer les devinettes";c.onclick=()=>window.DEVINE.admin();li.append(c)}$("#jeux").append(li)}
 function vue(v){for(const s of document.querySelectorAll("section"))s.hidden=s.id!==v;scrollTo(0,0)}
 document.querySelectorAll("[data-vue]").forEach(b=>b.onclick=()=>vue(b.dataset.vue));
 function liste(){$("#bloc").hidden=!parties.length;$("#parties").replaceChildren(...parties.sort((a,b)=>b.cree-a.cree).map(p=>{const b=document.createElement("button");b.className="sec";b.textContent=p.nom+" : "+p.code;b.onclick=()=>ouvrir(p);return b}))}
@@ -768,6 +772,21 @@ const mt=document.querySelector("#modetest");
 document.querySelector("#admin-test").onclick=()=>mt&&mt.click();
 document.querySelector("#anim-test").onclick=()=>mt&&mt.click();
 document.querySelector("#admin-devinettes").onclick=()=>window.DEVINE&&window.DEVINE.admin();
+const stats=document.querySelector("#admin-stats");
+if(stats){
+  const parties=Object.keys(localStorage).filter(k=>k.startsWith("arenadb:")).length;
+  const actifs=JEUX.filter(([n,on])=>on&&ACTIFS[n]!==false).length;
+  stats.innerHTML="";
+  [["Jeux actifs",actifs+" / "+JEUX.filter(j=>j[1]).length],["Parties sauvegardées (cet appareil)",parties],["Espaces","4"],["Mode","Test + local"]].forEach(([t,v])=>{
+    const d=document.createElement("div");d.textContent=t+" : "+v;stats.append(d)});
+  const zone=document.querySelector("#admin-jeux");
+  JEUX.forEach(([n,on,cat])=>{
+    const b=document.createElement("button");b.className="sec";
+    const maj=()=>b.textContent=(ACTIFS[n]===false?"🔴 ":"🟢 ")+n+" — "+cat+(on?"":" (pas encore construit)");
+    b.disabled=!on;maj();
+    b.onclick=()=>{ACTIFS[n]=ACTIFS[n]===false?true:false;try{localStorage.setItem("arena-jeux-actifs",JSON.stringify(ACTIFS))}catch(e){}maj()};
+    zone.append(b)});
+}
 document.querySelector("#form-rejoindre").onsubmit=e=>{
   e.preventDefault();
   const code=document.querySelector("#code-partie").value.trim();
