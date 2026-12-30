@@ -45,7 +45,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <section id="salle" hidden>
 <button class="sec" data-vue="accueil">Retour à l’accueil</button>
 <h2 id="titre"></h2><p>Code de la partie</p><div class="code" id="code"></div>
-<p id="info"></p><p id="etat" role="status"></p>
+<div id="qr" style="text-align:center;margin:12px auto"></div><p id="qr-lien" style="text-align:center;word-break:break-all"></p><p id="info"></p><p id="etat" role="status"></p>
 <button id="retry" hidden>Réessayer la sauvegarde</button>
 <button id="essai">Tester sans inscrits (joueurs simulés)</button>
 <p>La connexion des participants n’est pas encore construite : ce code ne permet pas encore de rejoindre la partie.</p>
@@ -106,14 +106,14 @@ for(const[n,on0,cat]of JEUX){const on=on0&&ACTIFS[n]!==false;const li=document.c
 function vue(v){for(const s of document.querySelectorAll("section"))s.hidden=s.id!==v;scrollTo(0,0)}
 document.querySelectorAll("[data-vue]").forEach(b=>b.onclick=()=>vue(b.dataset.vue));
 function liste(){$("#bloc").hidden=!parties.length;$("#parties").replaceChildren(...parties.sort((a,b)=>b.cree-a.cree).map(p=>{const b=document.createElement("button");b.className="sec";b.textContent=p.nom+" : "+p.code;b.onclick=()=>ouvrir(p);return b}))}
-function ouvrir(p){courante=p;$("#titre").textContent=p.nom;$("#code").textContent=p.code;$("#info").textContent="0 inscrit (10 au minimum pour démarrer)";$("#etat").textContent=p.ok?"Sauvegardée et relue avec succès.":"";$("#retry").hidden=!!p.ok;vue("salle")}
+function ouvrir(p){courante=p;$("#titre").textContent=p.nom;$("#code").textContent=p.code;if(window.ARENA_QR)window.ARENA_QR(p.code);$("#info").textContent="0 inscrit (10 au minimum pour démarrer)";$("#etat").textContent=p.ok?"Sauvegardée et relue avec succès.":"";$("#retry").hidden=!!p.ok;vue("salle")}
 const pret=(async()=>{try{const c=window.claude;if(!c)return;const u=await c.use("user");db=await c.use("db");if(!db||!u){db=null;return}uid=await u.id();const q=await db.collection("data/users/"+uid).get();for(const d of q.docs){const x=d.data();if(x.code&&!parties.some(p=>p.code===x.code))parties.push({...x,ok:true})}liste()}catch(e){console.error(e)}})();
 async function sauver(p){const dire=t=>{if(courante===p)$("#etat").textContent=t};$("#retry").hidden=true;dire("Sauvegarde en cours…");await pret;
 if(db)for(let i=0;i<3;i++){try{const ref=db.doc("data/users/"+uid+"/"+p.code);const{ok,...data}=p;await ref.set(data);const r=await ref.get();if(r.exists){p.ok=true;dire("Sauvegardée et relue avec succès.");return}}catch(e){console.error(e)}await new Promise(f=>setTimeout(f,800*(i+1)))}
 dire("Partie non sauvegardée. Elle sera perdue si vous fermez la page.");if(courante===p)$("#retry").hidden=false}
 $("#retry").onclick=()=>sauver(courante);
 $("#form").onsubmit=e=>{e.preventDefault();
-const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let code;do{code=Array.from(crypto.getRandomValues(new Uint8Array(5)),x=>A[x%32]).join("")}while(parties.some(p=>p.code===code));
+let code;do{code=String(100000+ (crypto.getRandomValues(new Uint32Array(1))[0]%900000))}while(parties.some(p=>p.code===code));
 const p={code,jeu:"correspondant",nom:$("#nom").value.trim()||"Soirée sans nom",cree:Date.now()};parties.push(p);liste();ouvrir(p);sauver(p)};
 </script><script>
 (()=>{
@@ -764,6 +764,23 @@ el("button","Voir Le Défi des formes",li,async()=>{for(const s of document.quer
 window.FORMES={NIV,disposer,verifier,forme,etat:()=>D};
 })();
 </script>
+<script src="vendor/qrcode.js"></script>
+<script src="vendor/qrcode_UTF8.js"></script>
+<script>
+// QR code de la partie (généré localement, sans Internet)
+window.ARENA_QR=function(code){
+  const zone=document.querySelector("#qr"),lien=document.querySelector("#qr-lien");
+  if(!zone)return;
+  const url=location.protocol.startsWith("http")?location.origin+"/jouer?code="+encodeURIComponent(code):"THE ARENA — code "+code;
+  try{
+    if(window.qrcode&&qrcode.stringToBytesFuncs)qrcode.stringToBytes=qrcode.stringToBytesFuncs["UTF-8"];
+    const qr=qrcode(0,"M");qr.addData(url);qr.make();
+    zone.innerHTML=qr.createSvgTag({cellSize:6,margin:12,scalable:true});
+    const svg=zone.querySelector("svg");if(svg){svg.style.width="min(280px,80vw)";svg.style.height="auto";svg.style.background="#fff";svg.style.borderRadius="12px"}
+    if(lien)lien.textContent="Scannez pour rejoindre, ou entrez le code "+code+" — "+url;
+  }catch(e){zone.textContent="";if(lien)lien.textContent="Code de la partie : "+code}
+};
+</script>
 <script>
 // Étape 1 — navigation des 4 espaces (administrateur, animateur, télévision, participant)
 (()=>{
@@ -798,6 +815,8 @@ if(stats){
 const cats=document.querySelector("#admin-cats");
 if(cats){const par={};JEUX.forEach(([n,on,c])=>par[c]=(par[c]||0)+1);
  cats.textContent=Object.entries(par).map(([c,n])=>c+" : "+n).join(" · ")}
+const codeUrl=new URLSearchParams(location.search).get("code");
+if(codeUrl){const champ=document.querySelector("#code-partie");if(champ)champ.value=codeUrl}
 const fj=document.querySelector("#form-jeu");
 if(fj)fj.onsubmit=e=>{e.preventDefault();
  const nom=document.querySelector("#jeu-nom").value.trim(),cat=document.querySelector("#jeu-cat").value.trim()||"Nouveau";
