@@ -77,6 +77,11 @@ function vuePublique(p) {
     if (mc.type === "formes") {
       v.mancheEnCours.figure = mc.figure;
     }
+    if (mc.type === "son") {
+      v.mancheEnCours.son = mc.defi;
+      v.mancheEnCours.ecoute2 = mc.ecoute2;
+      if (mc.close) v.mancheEnCours.revelation = mc.rep;
+    }
     if (mc.type === "correspondant") {
       v.mancheEnCours.phase = mc.phase;
       v.mancheEnCours.tour = mc.tour;
@@ -385,7 +390,52 @@ async function api(req, res, url) {
   if (sous === "/manche" && req.method === "POST") {
     const b = await corps(req);
     cloreManche(p);
-    if (b.type === "formes") {
+    if (b.type === "son") {
+      const bib = Array.isArray(b.bib) ? b.bib.filter(x => x && x.nom && x.cat) : [];
+      if (bib.length < 8)
+        return json(res, 409, { erreur: "Bibliothèque de sons insuffisante : approuvez au moins 8 sons dans l’espace administrateur." });
+      const niv = [0, 1, 2].includes(b.niv) ? b.niv : 0;
+      const ep = [1, 2, 3].includes(b.epreuve) ? b.epreuve : ((p.manche - 1) % 3) + 1;
+      const mel = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+      const parCat = {}; bib.forEach(x => (parCat[x.cat] = parCat[x.cat] || []).push(x));
+      const cats = Object.keys(parCat).filter(c => parCat[c].length >= 3);
+      let defi = { epreuve: ep, niv }, bonne, rep;
+      if (ep === 1) {
+        if (!cats.length) return json(res, 409, { erreur: "Il faut une catégorie avec au moins 3 sons approuvés pour le Son intrus." });
+        const nb = [4, 5, 6][niv], cat = mel(cats)[0];
+        const base = mel(parCat[cat]).slice(0, nb - 1);
+        const intrus = mel(bib.filter(x => x.cat !== cat))[0];
+        const serie = mel([...base, intrus]);
+        defi = { ...defi, sons: serie.map(x => x.i), urls: serie.map(x => x.url || null),
+          options: serie.map((x, k) => "Son " + (k + 1)) };
+        bonne = "Son " + (serie.indexOf(intrus) + 1);
+        rep = intrus.nom + " (catégorie " + intrus.cat + ", les autres : " + cat + ")";
+      } else if (ep === 2) {
+        const fonds = bib.filter(x => ["Nature", "Aquatique", "Humain", "Mécanique", "Véhicules"].includes(x.cat));
+        const fond = mel(fonds.length ? fonds : bib)[0];
+        const principal = mel(bib.filter(x => x.i !== fond.i))[0];
+        const leurres = mel(bib.filter(x => x.i !== principal.i && x.i !== fond.i)).slice(0, 3);
+        defi = { ...defi, sons: [principal.i], urls: [principal.url || null],
+          fond: fond.i, fondUrl: fond.url || null,
+          gainFond: [.35, .6, .85][niv], gainPrincipal: [1, .75, .55][niv],
+          options: mel([principal, ...leurres]).map(x => x.nom) };
+        bonne = principal.nom; rep = principal.nom;
+      } else {
+        const nb = [3, 5, 7][niv];
+        const pool = mel(bib).slice(0, Math.max(nb + 2, 6));
+        const seq = mel(pool).slice(0, nb);
+        defi = { ...defi, sons: seq.map(x => x.i), urls: seq.map(x => x.url || null),
+          pool: mel(pool).map(x => x.nom), longueur: nb, options: [] };
+        bonne = seq.map(x => x.nom).join(" → "); rep = bonne;
+      }
+      const noms = ["", "Le Son intrus", "Le Son caché", "La Séquence sonore"];
+      p.mancheEnCours = {
+        type: "son", defi, bonne, rep, ecoute2: !!b.ecoute2,
+        question: "🎧 Son Mystère — " + noms[ep] + " (" + ["Facile", "Intermédiaire", "Expert"][niv] + ")",
+        duree: Math.min(300, Math.max(20, +b.temps || 60)),
+        debut: Date.now(), reponses: {}, close: false,
+      };
+    } else if (b.type === "formes") {
       const f = b.figure;
       if (!f || !Array.isArray(f.pieces) || !Array.isArray(f.cible) || !Array.isArray(f.ps0))
         return json(res, 400, { erreur: "Figure invalide." });
@@ -555,6 +605,14 @@ async function api(req, res, url) {
     const ecoule = (Date.now() - mc.debut) / 1000;
     if (ecoule > mc.duree + 2) return json(res, 409, { erreur: "Temps écoulé." });
     let gains = 0;
+    if (mc.type === "son") {
+      gains = b.valeur === mc.bonne ? [50, 75, 100][mc.defi.niv] : 0;
+      mc.reponses[part.id] = { valeur: String(b.valeur || ""), gains,
+        ecoule: Math.round(ecoule * 10) / 10 };
+      if (p.participants.length && Object.keys(mc.reponses).length >= p.participants.length) cloreManche(p);
+      sauvegarder(); diffuser(p.code);
+      return json(res, 200, { recue: true, close: mc.close });
+    }
     if (mc.type === "formes") {
       let d = {};
       try { d = JSON.parse(b.valeur); } catch { d = {}; }

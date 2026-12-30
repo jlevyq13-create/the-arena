@@ -58,6 +58,9 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <h3>Tableau de bord</h3><div id="admin-stats" class="g"></div>
 <h3>Activation des jeux</h3><p>Un jeu désactivé disparaît des choix offerts aux participants. Le changement s’applique au rechargement de l’accueil.</p>
 <div id="admin-jeux"></div>
+<h3>🎧 Son Mystère — bibliothèque de sons</h3>
+<p>Aucun son n’entre dans les parties sans votre approbation. Écoutez chaque son, puis APPROUVER ou REFUSER. Les sons intégrés sont synthétisés localement (aucun fichier externe, fonctionnent sans Internet); vous pouvez aussi ajouter vos propres enregistrements par adresse audio, à valider de la même façon.</p>
+<div id="admin-sons"></div>
 <h3>Catégories</h3><div id="admin-cats"></div>
 <h3>Ajouter un jeu ou un quiz</h3>
 <p>Le catalogue est extensible : ajoutez un jeu ici, il apparaît aussitôt au catalogue (statut « Bientôt » jusqu’à ce que son module soit branché).</p>
@@ -75,6 +78,11 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <label for="anim-manches">Nombre de manches</label><input id="anim-manches" type="number" min="1" max="20" value="3">
 <label for="anim-chaises">Mon Correspondant — noms écrits sur les chaises (un par ligne, visibles de tous)</label>
 <textarea id="anim-chaises" rows="4" placeholder="Ex. :&#10;Nadia&#10;Marc&#10;Lina&#10;Paul&#10;Sofia"></textarea>
+<label for="anim-son-epreuve">Son Mystère — épreuve</label>
+<select id="anim-son-epreuve"><option value="0">Les 3 épreuves en rotation</option><option value="1">Le Son intrus</option><option value="2">Le Son caché</option><option value="3">La Séquence sonore</option></select>
+<label><input type="checkbox" id="anim-son-ecoute2" checked> Son Mystère — autoriser une 2e écoute</label>
+<label for="anim-son-temps">Son Mystère — temps de réponse (secondes)</label>
+<input id="anim-son-temps" type="number" min="20" max="300" value="60">
 <button>Créer la partie</button></form>
 <div id="anim-partie" hidden>
 <h3 id="anim-titre"></h3><div class="code" id="anim-code"></div>
@@ -290,48 +298,142 @@ const s=(f,t)=>Math.sin(6.2832*f*t),N=()=>Math.random()*2-1,g=(t,p,d)=>t%p<d?1:0
 let lp=0;const F=k=>lp+=k*(N()-lp);
 // [nom, niveau, catégorie, signal(t)]
 const SONS=[
-["Cloche",0,"Maison",t=>(s(660,t)+.5*s(1320,t)+.3*s(1780,t))*d(t)/2],
-["Réveil",0,"Maison",t=>s(2000,t)*g(t,.12,.06)*g(t,1,.6)*.5],
-["Téléphone",0,"Maison",t=>(s(440,t)+s(480,t))*g(t,2,1.2)*g(t,.05,.025)/2],
-["Sirène",0,"Transport",t=>Math.sin(6.2832*750*t-1500*Math.cos(3*t)/3)*.5],
-["Klaxon",0,"Transport",t=>Math.sign(s(400,t)+s(500,t))*(t<.4||t>.6&&t<1.6)*.25],
+["Cloche",0,"Domestique",t=>(s(660,t)+.5*s(1320,t)+.3*s(1780,t))*d(t)/2],
+["Réveil",0,"Domestique",t=>s(2000,t)*g(t,.12,.06)*g(t,1,.6)*.5],
+["Téléphone",0,"Domestique",t=>(s(440,t)+s(480,t))*g(t,2,1.2)*g(t,.05,.025)/2],
+["Sirène",0,"Véhicules",t=>Math.sin(6.2832*750*t-1500*Math.cos(3*t)/3)*.5],
+["Klaxon",0,"Véhicules",t=>Math.sign(s(400,t)+s(500,t))*(t<.4||t>.6&&t<1.6)*.25],
 ["Pluie",0,"Nature",t=>N()*.12+(Math.random()<.002?N():0)],
 ["Oiseau",0,"Animaux",t=>Math.sin(6.2832*3200*t+40*s(9,t))*g(t,.6,.3)*.4],
-["Coups à la porte",0,"Maison",t=>g(t,1.4,.9)*(s(120,t)+F(.2))*d(30*(t%.3))],
-["Battements de cœur",1,"Insolites",t=>s(55,t)*(d(25*(t%1))+d(25*((t+.72)%1)))],
-["Vagues",1,"Nature",t=>F(.08)*s(.25,t)**2*2],
+["Coups à la porte",0,"Domestique",t=>g(t,1.4,.9)*(s(120,t)+F(.2))*d(30*(t%.3))],
+["Battements de cœur",1,"Humain",t=>s(55,t)*(d(25*(t%1))+d(25*((t+.72)%1)))],
+["Vagues",1,"Aquatique",t=>F(.08)*s(.25,t)**2*2],
 ["Vent",1,"Nature",t=>F(.03)*(2+s(.4,t)+s(.13,t))],
 ["Grillon",1,"Animaux",t=>s(4500,t)*g(t,.5,.25)*(s(30,t)>0)*.3],
 ["Grenouille",1,"Animaux",t=>((t*170)%1-.5)*(s(28,t)>0)*g(t,.9,.35)],
-["Gouttes d’eau",1,"Nature",t=>{const x=t%.8;return Math.sin(6.2832*(500+2500*x)*x)*d(25*x)}],
-["Train",1,"Transport",t=>F(.3)*(g(t,.7,.09)+g(t+.55,.7,.09)+.15)],
+["Gouttes d’eau",1,"Aquatique",t=>{const x=t%.8;return Math.sin(6.2832*(500+2500*x)*x)*d(25*x)}],
+["Train",1,"Véhicules",t=>F(.3)*(g(t,.7,.09)+g(t+.55,.7,.09)+.15)],
 ["Tonnerre",2,"Nature",t=>F(.01)*9*d(t/1.3)*(1+s(3,t)/2)],
-["Hélicoptère",2,"Transport",t=>F(.15)*Math.abs(s(6,t))**8*3],
+["Hélicoptère",2,"Véhicules",t=>F(.15)*Math.abs(s(6,t))**8*3],
 ["Feu qui crépite",2,"Nature",t=>F(.02)+(Math.random()<.0008?N():0)],
-["Moto",2,"Transport",t=>((t*(55+25*t))%1-.5)*(1+s(22,t))*.4],
-["Applaudissements",2,"Insolites",t=>N()*(Math.random()<.4?.5:.05)*(1+s(7,t))/2],
-["Soucoupe volante",2,"Insolites",t=>Math.sin(6.2832*600*t+30*s(5,t))*s(.5,t)*.6]];
+["Moto",2,"Véhicules",t=>((t*(55+25*t))%1-.5)*(1+s(22,t))*.4],
+["Applaudissements",2,"Humain",t=>N()*(Math.random()<.4?.5:.05)*(1+s(7,t))/2],
+["Soucoupe volante",2,"Mystérieux",t=>Math.sin(6.2832*600*t+30*s(5,t))*s(.5,t)*.6],
+["Chat",0,"Animaux",t=>Math.sin(6.2832*(700+300*s(.8,t))*t)*g(t,1.4,.8)*.4],
+["Chien",0,"Animaux",t=>F(.4)*g(t,.5,.18)*g(t,1.5,1.1)*1.2],
+["Vache",1,"Animaux",t=>s(140+20*s(2,t),t)*g(t,1.8,1.2)*.5],
+["Coq",1,"Animaux",t=>Math.sin(6.2832*(900+500*s(3,t))*t)*g(t,1.2,.7)*.35],
+["Cigale",2,"Animaux",t=>s(6000,t)*(s(25,t)>0)*g(t,.8,.6)*.18],
+["Ruisseau",1,"Nature",t=>F(.25)*.5+F(.05)*.4],
+["Feuilles au vent",2,"Nature",t=>F(.12)*(.5+.5*s(.3,t))*.7],
+["Avion",1,"Véhicules",t=>F(.06)*1.4+s(90,t)*.2],
+["Sonnette de vélo",0,"Véhicules",t=>(s(2400,t)+.6*s(3200,t))*d(18*(t%.35))*g(t,1.4,1)],
+["Corne de bateau",1,"Véhicules",t=>(s(110,t)+s(165,t))*.35*g(t,2.2,1.6)],
+["Bip de recul",2,"Véhicules",t=>s(1100,t)*g(t,.8,.35)*.35],
+["Clés qui tintent",1,"Objets",t=>{const x=t%.23;return(s(4200,t)+s(5600,t))*d(35*x)*.25}],
+["Marteau",0,"Objets",t=>(s(180,t)+F(.5))*d(28*(t%.7))*g(t,2.1,1.8)],
+["Scie",2,"Objets",t=>F(.3)*(.4+.6*Math.abs(s(.7,t)))*.8],
+["Aspirateur",1,"Domestique",t=>F(.18)*.9+s(120,t)*.25],
+["Piano",0,"Instruments",t=>(s(523,t)+.4*s(1046,t))*d(1.6*t)*.5],
+["Guitare",1,"Instruments",t=>(s(330,t)+.5*s(660,t)+.25*s(990,t))*d(2.2*t)*.45],
+["Tambour",0,"Instruments",t=>(s(90,t)+F(.3))*d(14*(t%.6))],
+["Trompette",1,"Instruments",t=>(s(466,t)+.6*s(932,t)+.3*s(1398,t))*g(t,1.6,1.1)*.35],
+["Violon",2,"Instruments",t=>(s(659,t)+.4*s(1318,t))*(.7+.3*s(6,t))*g(t,2.4,1.9)*.35],
+["Flûte",1,"Instruments",t=>s(880+15*s(5,t),t)*g(t,2,1.5)*.35],
+["Perceuse",1,"Mécanique",t=>F(.45)*.7+s(300+80*s(13,t),t)*.2],
+["Machine à laver",2,"Mécanique",t=>F(.1)*(.6+.4*s(.5,t))+s(60,t)*.3*g(t,1.2,.8)],
+["Tic-tac d’horloge",0,"Mécanique",t=>F(.6)*d(60*(t%.5))*1.4],
+["Sifflement",0,"Humain",t=>s(2100+250*s(1.5,t),t)*g(t,2.2,1.7)*.3],
+["Pas",1,"Humain",t=>(s(75,t)+F(.15))*d(16*(t%.65))*g(t,2.6,2.2)],
+["Rire",2,"Humain",t=>s(500+200*s(9,t),t)*g(t,.28,.16)*g(t,1.8,1.3)*.4],
+["Micro-ondes",0,"Domestique",t=>s(1560,t)*g(t,.5,.3)*g(t,1.5,1.2)*.35],
+["Douche",1,"Domestique",t=>F(.3)*.55],
+["Porte qui grince",2,"Domestique",t=>Math.sin(6.2832*(500+350*t)*t)*g(t,1.8,1.2)*.3],
+["Casseroles",1,"Métallique",t=>{const x=t%.45;return(s(900,t)+s(1470,t)+s(2100,t))*d(20*x)*.3}],
+["Triangle",0,"Métallique",t=>(s(3200,t)+.5*s(4800,t))*d(2.5*t)*.35],
+["Chaînes",2,"Métallique",t=>{const x=t%.18;return(s(2600,t)+s(3900,t))*d(30*x)*.22}],
+["Scanner de caisse",0,"Électronique",t=>s(1800,t)*g(t,.7,.12)*.4],
+["Jeu vidéo",1,"Électronique",t=>s([523,659,784,1046][Math.floor(t*4)%4],t)*.32],
+["Alarme électronique",2,"Électronique",t=>s(950+450*Math.sign(s(2,t)),t)*.3],
+["Bulles",1,"Aquatique",t=>{const x=t%.3;return Math.sin(6.2832*(300+900*x)*x)*d(18*x)*.6}],
+["Plongeon",2,"Aquatique",t=>F(.2)*d(2.2*t)*2*(t>.25?1:.2)],
+["Écho mystérieux",2,"Mystérieux",t=>s(440,t)*d(1.2*t)*.4+s(440,t-.45)*d(1.2*(t-.45))*.25*(t>.45?1:0)],
+["Bourdonnement grave",2,"Mystérieux",t=>(s(58,t)+s(87,t))*(.7+.3*s(.8,t))*.45]];
 const onde=(i,r=22050)=>{lp=0;return Float32Array.from({length:r*3},(_,k)=>Math.max(-1,Math.min(1,SONS[i][3](k/r))))};
-let ctx,src;const R={niv:0,n:5,duree:15,cat:0,ecrit:0,vol:2};
-const CATS=["Toutes","Nature","Maison","Transport","Animaux","Insolites"];
+let ctx,src;const R={niv:0,n:5,duree:15,cat:0,ecrit:0,vol:2,epreuve:0};
+const CATS=["Toutes","Animaux","Nature","Véhicules","Objets","Instruments","Mécanique","Humain","Domestique","Métallique","Électronique","Aquatique","Mystérieux"];
+
+// --- Validation par l'administrateur (sauvegardée sur l'appareil) ---
+const CLE_ADMIN="arena-sons-admin";
+const lireAdmin=()=>{try{return JSON.parse(localStorage.getItem(CLE_ADMIN))||{}}catch(e){return{}}};
+const sauverAdmin=a=>{try{localStorage.setItem(CLE_ADMIN,JSON.stringify(a));return true}catch(e){return false}};
+function bibliotheque(){const a=lireAdmin(),out=[];
+ SONS.forEach((x,i)=>{const g=a[i]||{};
+  if(g.statut==="approuve"&&g.actif!==false&&!g.supprime)
+   out.push({i,nom:g.nom||x[0],cat:g.cat||x[2],niv:x[1]})});
+ (a.perso||[]).forEach((x,k)=>{if(x.statut==="approuve"&&x.actif!==false&&!x.supprime)
+  out.push({i:"p"+k,nom:x.nom,cat:x.cat,niv:x.niv||0,url:x.url})});
+ return out}
 const al=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]);
 const net=x=>String(x).toLowerCase().normalize("NFD").replace(/[^a-z]/g,"");
-function defi(S){const niv=R.niv===3?Math.min(2,Math.floor((S.m-1)*3/R.n)):R.niv,tous=SONS.map((_,i)=>i);
- let c=tous.filter(i=>SONS[i][1]===niv&&(!R.cat||SONS[i][2]===CATS[R.cat]));if(!c.length)c=tous.filter(i=>SONS[i][2]===CATS[R.cat]);
- let libre=c.filter(i=>!S.deja.includes(i));const i=al(libre.length?libre:c)[0];S.deja.push(i);
- S.D={i,o:al([i,...al(tous.filter(x=>x!==i)).slice(0,3)]).map(x=>SONS[x][0])};S.quand={};S.phase="jeu"}
-const A={R,SONS,onde,nom:"Son Mystère",
-reglages:[["niv",[[0,"Facile"],[1,"Moyen"],[2,"Difficile"],[3,"Progressif"]]],["cat",CATS.map((c,i)=>[i,"Catégorie : "+c])],["n",[[3,"3 manches"],[5,"5 manches"],[10,"10 manches"]]],["duree",[[15,"Temps court"],[30,"Temps moyen"],[45,"Temps long"]]],["ecrit",[[0,"4 propositions"],[1,"Réponse écrite"]]],["vol",[[1,"Volume faible"],[2,"Volume normal"],[3,"Volume fort"]]]],
-jouer(i){try{ctx=ctx||new AudioContext();ctx.resume();src&&src.stop();const b=ctx.createBuffer(1,66150,22050);b.getChannelData(0).set(onde(i));src=ctx.createBufferSource();src.buffer=b;const v=ctx.createGain();v.gain.value=R.vol/3;src.connect(v).connect(ctx.destination);src.start()}catch(e){alert("Son indisponible : "+e.message)}},
+function defi(S){const niv=R.niv===3?Math.min(2,Math.floor((S.m-1)*3/R.n)):R.niv;
+ const bib=bibliotheque().length>=8?bibliotheque():SONS.map((x,i)=>({i,nom:x[0],cat:x[2],niv:x[1]}));
+ const ep=R.epreuve||((S.m-1)%3)+1;
+ const parCat={};bib.forEach(x=>(parCat[x.cat]=parCat[x.cat]||[]).push(x));
+ const cats=Object.keys(parCat).filter(c=>parCat[c].length>=[3,4,5][niv]);
+ let D={epreuve:ep,niv};
+ if(ep===1){const nb=[4,5,6][niv],cat=al(cats)[0];
+  const base=al(parCat[cat]).slice(0,nb-1);
+  const autres=bib.filter(x=>x.cat!==cat);
+  const intrus=al(autres)[0];
+  const serie=al([...base,intrus]);
+  D={...D,sons:serie.map(x=>x.i),urls:serie.map(x=>x.url||null),
+   o:serie.map((x,k)=>"Son "+(k+1)),bonne:"Son "+(serie.indexOf(intrus)+1),
+   rep:intrus.nom+" (catégorie "+intrus.cat+", les autres : "+cat+")"};
+ }else if(ep===2){const fonds=bib.filter(x=>["Nature","Aquatique","Humain","Mécanique","Véhicules"].includes(x.cat));
+  const fond=al(fonds)[0];
+  const principal=al(bib.filter(x=>x.i!==fond.i))[0];
+  const leurres=al(bib.filter(x=>x.i!==principal.i&&x.i!==fond.i)).slice(0,3);
+  D={...D,sons:[principal.i],urls:[principal.url||null],fond:fond.i,fondUrl:fond.url||null,
+   gainFond:[.35,.6,.85][niv],gainPrincipal:[1,.75,.55][niv],
+   o:al([principal,...leurres]).map(x=>x.nom),bonne:principal.nom,rep:principal.nom};
+ }else{const nb=[3,5,7][niv],pool=al(bib).slice(0,Math.max(nb+2,6));
+  const seq=al(pool).slice(0,nb);
+  const seqNom=seq.map(x=>x.nom).join(" → ");
+  const variantes=new Set([seqNom]);
+  while(variantes.size<4){const v=al(seq).map(x=>x.nom).join(" → ");variantes.add(v)}
+  D={...D,sons:seq.map(x=>x.i),urls:seq.map(x=>x.url||null),
+   o:al([...variantes]),bonne:seqNom,rep:seqNom};
+ }
+ S.D=D;S.quand={};S.phase="jeu"}
+const A={R,SONS,onde,CATS,bibliotheque,lireAdmin,sauverAdmin,nom:"Son Mystère",
+reglages:[["epreuve",[[0,"Les 3 épreuves en rotation"],[1,"Le Son intrus"],[2,"Le Son caché"],[3,"La Séquence sonore"]]],["niv",[[0,"Facile"],[1,"Moyen"],[2,"Difficile"],[3,"Progressif"]]],["cat",CATS.map((c,i)=>[i,"Catégorie : "+c])],["n",[[3,"3 manches"],[5,"5 manches"],[10,"10 manches"]]],["duree",[[15,"Temps court"],[30,"Temps moyen"],[45,"Temps long"]]],["ecrit",[[0,"4 propositions"],[1,"Réponse écrite"]]],["vol",[[1,"Volume faible"],[2,"Volume normal"],[3,"Volume fort"]]]],
+jouer(i,url){if(url){try{const a=new Audio(url);a.volume=R.vol/3;a.play()}catch(e){alert("Son indisponible : "+e.message)}return}try{ctx=ctx||new AudioContext();ctx.resume();src&&src.stop();const b=ctx.createBuffer(1,66150,22050);b.getChannelData(0).set(onde(i));src=ctx.createBufferSource();src.buffer=b;const v=ctx.createGain();v.gain.value=R.vol/3;src.connect(v).connect(ctx.destination);src.start()}catch(e){alert("Son indisponible : "+e.message)}},
+jouerSerie(D){try{ctx=ctx||new AudioContext();ctx.resume();src&&src.stop();
+  const t0=ctx.currentTime+.05;
+  const joue=(i,url,quand,gain,duree)=>{if(url){const a=new Audio(url);a.volume=Math.min(1,gain*R.vol/3);
+     setTimeout(()=>a.play(),Math.max(0,(quand-ctx.currentTime)*1000));return}
+    const b=ctx.createBuffer(1,22050*(duree||2),22050);
+    b.getChannelData(0).set(onde(i).slice(0,22050*(duree||2)));
+    const so=ctx.createBufferSource();so.buffer=b;const v=ctx.createGain();
+    v.gain.value=gain*R.vol/3;so.connect(v).connect(ctx.destination);so.start(quand);src=so};
+  if(D.epreuve===2){joue(D.fond,D.fondUrl,t0,D.gainFond,4);
+    joue(D.sons[0],D.urls&&D.urls[0],t0+.6,D.gainPrincipal,3);
+  }else D.sons.forEach((i,k)=>joue(i,D.urls&&D.urls[k],t0+k*2.1,1,2));
+ }catch(e){alert("Son indisponible : "+e.message)}},
 debut(S){S.m=1;S.manches=0;S.deja=[];S.memes=1;defi(S)},
 duree:S=>S.phase==="corrige"?(S.J.some(p=>p.comp==="manuel")?1e9:4):R.duree,
 attendus:S=>S.phase==="jeu"?S.J.map(p=>p.id):[],
 ecran:S=>S.phase==="fin"?"Podium":"Manche "+S.m+"/"+R.n+(S.phase==="jeu"?" · "+Object.keys(S.rep).length+" réponses":" · révélation"),
-image(S){if(S.phase==="fin")return null;const rep=SONS[S.D.i][0];return{son:S.D.i,t:S.phase==="corrige"?"Réponse : "+rep+". "+(S.J.filter(p=>S.gains[p.id]).map(p=>p.nom+" +"+S.gains[p.id]).join(", ")||"Personne n’a trouvé"):"🎧 Quel est ce son ?"}},
-vue(S){if(S.phase!=="jeu")return{t:S.phase==="fin"?"Partie terminée":"Regardez la réponse"};return R.ecrit?{t:"Écrivez le nom du son",texte:1}:{t:"Quel est ce son ?",o:S.D.o.map(x=>[x,x])}},
-valide(S,i,v){const ok=R.ecrit?!!net(v):S.D.o.includes(v);if(ok)S.quand[i]=S.age;return ok},
-bot(S,p){const q={rapide:.8,lent:.7,erreurs:.4,retour:.6,coupure:.6}[p.comp]||0;return Math.random()<q?SONS[S.D.i][0]:al(S.D.o)[0]},
-clore(S){if(S.phase==="jeu"){S.gains={};const bon=net(SONS[S.D.i][0]);for(const[i,v]of Object.entries(S.rep))if(net(v)===bon){const t=S.quand[i]/R.duree;S.gains[i]=t<=.34?100:t<=.67?75:50;S.J[i-1].score+=S.gains[i]}
+image(S){if(S.phase==="fin")return null;const noms=["","Le Son intrus","Le Son caché","La Séquence sonore"];
+ return{son:S.D.sons[0],serie:S.D,t:S.phase==="corrige"?"Réponse : "+S.D.rep+". "+(S.J.filter(p=>S.gains[p.id]).map(p=>p.nom+" +"+S.gains[p.id]).join(", ")||"Personne n’a trouvé"):"🎧 Son Mystère — "+noms[S.D.epreuve]}},
+vue(S){if(S.phase!=="jeu")return{t:S.phase==="fin"?"Partie terminée":"Regardez la réponse"};
+ const noms=["","Quel est le son intrus ?","Quel son est caché derrière le bruit de fond ?","Quelle était la séquence, dans l’ordre ?"];
+ return{t:noms[S.D.epreuve],o:S.D.o.map(x=>[x,x])}},
+valide(S,i,v){const ok=S.D.o.includes(v);if(ok)S.quand[i]=S.age;return ok},
+bot(S,p){const q={rapide:.8,lent:.7,erreurs:.4,retour:.6,coupure:.6}[p.comp]||0;return Math.random()<q?S.D.bonne:al(S.D.o)[0]},
+clore(S){if(S.phase==="jeu"){S.gains={};const pts=[50,75,100][S.D.niv];
+  for(const[i,v]of Object.entries(S.rep))if(v===S.D.bonne){S.gains[i]=pts;S.J[i-1].score+=pts}
   for(const i in S.gains){S.tot=S.tot||{};S.tot[i]=(S.tot[i]||0)+S.gains[i]}S.manches++;S.phase="corrige";return}
  if(S.m<R.n){S.m++;defi(S)}else S.phase="fin"},
 tests(S){const e=b=>S.phase==="fin"?(b?"Réussi":"Échec"):"À vérifier";return[["Toutes les manches jouées",e(S.manches===R.n)],["Scores égaux aux gains",e(S.J.every(p=>p.score===((S.tot||{})[p.id]||0)))],["Déconnexion",S.coupes.size?"Réussi":"À vérifier"],["Reconnexion",S.vus.retour?"Réussi":"À vérifier"],["Audio sur vrais appareils","À vérifier"]]},
@@ -431,6 +533,18 @@ function defi(S){const libres=SEEDS[REG.niv].filter(x=>!S.deja.includes(x)),g=li
 const tri=S=>[...S.J].sort((a,b)=>b.reussis-a.reussis||b.score-a.score);
 const A={R:REG,SEEDS,make,solvable,trace,nom:'Anneaux enchevêtrés',
 reglages:[['niv',NIV.map((x,i)=>[i,x])],['n',[[1,'1 défi'],[3,'3 défis'],[5,'5 défis']]],['duree',[[180,'Temps normal'],[300,'Temps long'],[90,'Temps court']]]],
+jouerSerie(D){try{ctx=ctx||new AudioContext();ctx.resume();src&&src.stop();
+  const t0=ctx.currentTime+.05;
+  const joue=(i,url,quand,gain,duree)=>{if(url){const a=new Audio(url);a.volume=Math.min(1,gain*R.vol/3);
+     setTimeout(()=>a.play(),Math.max(0,(quand-ctx.currentTime)*1000));return}
+    const b=ctx.createBuffer(1,22050*(duree||2),22050);
+    b.getChannelData(0).set(onde(i).slice(0,22050*(duree||2)));
+    const so=ctx.createBufferSource();so.buffer=b;const v=ctx.createGain();
+    v.gain.value=gain*R.vol/3;so.connect(v).connect(ctx.destination);so.start(quand);src=so};
+  if(D.epreuve===2){joue(D.fond,D.fondUrl,t0,D.gainFond,4);
+    joue(D.sons[0],D.urls&&D.urls[0],t0+.6,D.gainPrincipal,3);
+  }else D.sons.forEach((i,k)=>joue(i,D.urls&&D.urls[k],t0+k*2.1,1,2));
+ }catch(e){alert("Son indisponible : "+e.message)}},
 debut(S){S.m=1;S.manches=0;S.deja=[];S.tot={};S.memes=1;for(const p of S.J)p.reussis=0;defi(S)},
 duree:S=>S.phase==='corrige'?(S.J.some(p=>p.comp==='manuel')?1e9:5):REG.duree,
 attendus:S=>S.phase==='jeu'?S.J.map(p=>p.id):[],
@@ -544,6 +658,18 @@ function defi(S){let l=filtre().filter(x=>!S.deja.includes(x.id));let x=R.q&&l.f
 const reste=S=>Math.max(0,Math.ceil((R.duree/.9-S.age)*.9));
 const A={R,CATS,NIV,COUL,Q,BASE,filtre,net,nom:"Le Grand Défi des devinettes",strict:1,
 get reglages(){return[["cat",[[0,"Toutes les catégories"],...CATS.map((c,i)=>[i+1,c])]],["niv",[[0,"Tous les niveaux"],...NIV.map((x,i)=>[i+1,x])]],["n",[5,10,15,20,30,60].map(n=>[n,n+" manches"])],["duree",[10,15,20,30].map(n=>[n,n+" secondes"])],["bonus",[[0,"Sans bonus de rapidité"],[1,"Avec bonus de rapidité (jusqu’à 50)"]]],["son",[[0,"Sans son"],[1,"Son discret"]]],["sel",[[0,"Sélection aléatoire"],[1,"Sélection manuelle"]]]]},
+jouerSerie(D){try{ctx=ctx||new AudioContext();ctx.resume();src&&src.stop();
+  const t0=ctx.currentTime+.05;
+  const joue=(i,url,quand,gain,duree)=>{if(url){const a=new Audio(url);a.volume=Math.min(1,gain*R.vol/3);
+     setTimeout(()=>a.play(),Math.max(0,(quand-ctx.currentTime)*1000));return}
+    const b=ctx.createBuffer(1,22050*(duree||2),22050);
+    b.getChannelData(0).set(onde(i).slice(0,22050*(duree||2)));
+    const so=ctx.createBufferSource();so.buffer=b;const v=ctx.createGain();
+    v.gain.value=gain*R.vol/3;so.connect(v).connect(ctx.destination);so.start(quand);src=so};
+  if(D.epreuve===2){joue(D.fond,D.fondUrl,t0,D.gainFond,4);
+    joue(D.sons[0],D.urls&&D.urls[0],t0+.6,D.gainPrincipal,3);
+  }else D.sons.forEach((i,k)=>joue(i,D.urls&&D.urls[k],t0+k*2.1,1,2));
+ }catch(e){alert("Son indisponible : "+e.message)}},
 debut(S){S.m=1;S.manches=0;S.deja=[];S.tot={};S.memes=1;defi(S)},
 duree:S=>S.phase==="corrige"?(S.J.some(p=>p.comp==="manuel")?1e9:5):Math.round(R.duree/.9),
 attendus:S=>S.phase==="jeu"?S.J.map(p=>p.id):[],
@@ -670,7 +796,7 @@ function dessin(){Z.replaceChildren();const d=lire();el("h2","MODE TEST (joueurs
  el("button","Réinitialiser",g,()=>neuf(S.J.length));el("button","Suite",g,()=>{if(S.lance&&S.phase!=="fin"){clore(S);dessin()}});
  if(S.A===window.DEVINE&&S.lance&&S.phase!=="fin"){if(S.phase==="jeu"){el("button","Afficher la bonne réponse",Z,()=>{clore(S);dessin()});el("button","Passer la devinette",Z,()=>{S.A.passer(S);dessin()})}else el("button","Lancer la prochaine devinette",Z,()=>{clore(S);dessin()});el("button","Terminer la partie",Z,()=>{S.phase="fin";dessin()}).className="sec"}
  el("h2","Écran central",Z);
- const img=(m,touche)=>{if(!m)return;if(m.t)el("p",m.t,Z).style.whiteSpace="pre-line";if(m.dv){el("p",m.q,Z).className="q";const d=el("div",null,Z);d.className="dv"+(anim!==m.dv+S.tour?" anim":"");anim=m.dv+S.tour;m.o.forEach((x,i)=>{const[n,f,c]=window.DEVINE.COUL[i],b=el("div",x+(m.bon===x?" ✓":""),d);b.style.cssText="background:"+f+";color:"+c+(m.bon&&m.bon!==x?";opacity:.3":m.bon?";outline:5px solid #fff":"")})}if(m.fig)S.A.trace(m.fig,Z,0,0,0,m.sol);if(m.son!=null)el("button","🔊 Écouter le son",Z,()=>S.A.jouer(m.son));(m.g||[]).forEach((g,n)=>{const d=el("div",null,Z);d.style.cssText="display:grid;gap:3px;margin:10px 0;grid-template-columns:repeat("+m.c+",1fr)";g.forEach((x,i)=>{const on=touche&&n===m.g.length-1;const b=el("button",x,d,on?()=>{const k=choisis.indexOf(i);k<0?(touche===1?choisis=[i]:choisis.length<touche&&choisis.push(i)):choisis.splice(k,1);dessin()}:null);b.style.cssText="margin:0;padding:0;min-height:40px;font-size:1.3rem;background:"+(m.rev&&m.rev.includes(i)?"#f4c65d":on&&choisis.includes(i)?"#8b6cff":"#171e49")})})};
+ const img=(m,touche)=>{if(!m)return;if(m.t)el("p",m.t,Z).style.whiteSpace="pre-line";if(m.dv){el("p",m.q,Z).className="q";const d=el("div",null,Z);d.className="dv"+(anim!==m.dv+S.tour?" anim":"");anim=m.dv+S.tour;m.o.forEach((x,i)=>{const[n,f,c]=window.DEVINE.COUL[i],b=el("div",x+(m.bon===x?" ✓":""),d);b.style.cssText="background:"+f+";color:"+c+(m.bon&&m.bon!==x?";opacity:.3":m.bon?";outline:5px solid #fff":"")})}if(m.fig)S.A.trace(m.fig,Z,0,0,0,m.sol);if(m.serie)el("button","🔊 Écouter",Z,()=>S.A.jouerSerie(m.serie));else if(m.son!=null)el("button","🔊 Écouter le son",Z,()=>S.A.jouer(m.son));(m.g||[]).forEach((g,n)=>{const d=el("div",null,Z);d.style.cssText="display:grid;gap:3px;margin:10px 0;grid-template-columns:repeat("+m.c+",1fr)";g.forEach((x,i)=>{const on=touche&&n===m.g.length-1;const b=el("button",x,d,on?()=>{const k=choisis.indexOf(i);k<0?(touche===1?choisis=[i]:choisis.length<touche&&choisis.push(i)):choisis.splice(k,1);dessin()}:null);b.style.cssText="margin:0;padding:0;min-height:40px;font-size:1.3rem;background:"+(m.rev&&m.rev.includes(i)?"#f4c65d":on&&choisis.includes(i)?"#8b6cff":"#171e49")})})};
  if(S.lance&&S.A.image)img(S.A.image(S));el("p",!S.lance?"En attente : touchez ▶ Démarrer le test"+(jeu&&jeu===window.LYNX?" (épreuve "+((jeu.R.ep||0)+1)+")":""):S.A.ecran?S.A.ecran(S):S.phase==="fin"?"Classement final":"Phase : "+S.phase+" · indice "+S.indice+" · "+Object.keys(S.rep).length+" réponses",Z);
  for(const p of [...S.J].sort((a,b)=>b.score-a.score))el("button",p.avatar+" "+p.nom+" · "+p.statut+" · "+p.score+" pts",Z,()=>{sel=p.id;dessin()}).className="sec";
  const p=S.J.find(p=>p.id===sel)||S.J[0];el("h2","Téléphone de "+p.nom,Z);
@@ -814,6 +940,99 @@ document.querySelectorAll("[data-espace]").forEach(b=>b.onclick=()=>{
 const chemin=location.pathname.replace(/\/+$/,"").split("/").pop();
 if(ROUTES[chemin])montrer(ROUTES[chemin]);
 const mt=document.querySelector("#modetest");
+
+// --- Administration des sons (validation) ---
+(function(){
+ const zone=document.querySelector("#admin-sons");
+ if(!zone||!window.SON)return;
+ const SON=window.SON;
+ function rendre(){
+  const a=SON.lireAdmin();zone.replaceChildren();
+  const bib=SON.bibliotheque();
+  const resume=document.createElement("p");
+  resume.textContent=bib.length+" son(s) approuvé(s) et actif(s) sur "+SON.SONS.length+
+   " intégrés. Il en faut au moins 8 pour lancer Son Mystère en direct.";
+  zone.append(resume);
+  const bTout=document.createElement("button");
+  bTout.textContent="✓ Tout approuver";
+  bTout.onclick=()=>{SON.SONS.forEach((x,i)=>{a[i]={...(a[i]||{}),statut:"approuve"}});
+   SON.sauverAdmin(a);rendre()};
+  zone.append(bTout);
+  const cats=SON.CATS.slice(1);
+  SON.SONS.forEach((x,i)=>{
+   const g=a[i]||{};if(g.supprime)return;
+   const d=document.createElement("div");
+   d.style.cssText="border:1px solid #444;border-radius:10px;padding:8px;margin:8px 0";
+   const nom=document.createElement("input");nom.value=g.nom||x[0];nom.size=18;
+   const cat=document.createElement("select");
+   cats.forEach(c=>{const o=document.createElement("option");o.textContent=c;
+    if(c===(g.cat||x[2]))o.selected=true;cat.append(o)});
+   const etat=document.createElement("span");
+   etat.textContent=" "+(g.statut==="approuve"?"✅ approuvé":g.statut==="refuse"?"❌ refusé":"⏳ à valider")+
+    (g.actif===false?" · désactivé":"")+" · niveau "+["Facile","Intermédiaire","Expert"][x[1]];
+   const sauver=()=>{a[i]={...(a[i]||{}),nom:nom.value,cat:cat.value};
+    if(!SON.sauverAdmin(a))alert("Sauvegarde impossible sur cet appareil.")};
+   nom.onchange=cat.onchange=()=>{sauver();rendre()};
+   const bE=document.createElement("button");bE.textContent="🔊 Écouter";
+   bE.onclick=()=>SON.jouer(i);
+   const bA=document.createElement("button");bA.textContent="APPROUVER";
+   bA.onclick=()=>{sauver();a[i].statut="approuve";SON.sauverAdmin(a);rendre()};
+   const bR=document.createElement("button");bR.textContent="REFUSER";bR.className="sec";
+   bR.onclick=()=>{sauver();a[i].statut="refuse";SON.sauverAdmin(a);rendre()};
+   const bD=document.createElement("button");bD.className="sec";
+   bD.textContent=g.actif===false?"Réactiver":"Désactiver";
+   bD.onclick=()=>{sauver();a[i].actif=g.actif===false;SON.sauverAdmin(a);rendre()};
+   const bS=document.createElement("button");bS.textContent="Supprimer";bS.className="sec";
+   bS.onclick=()=>{if(confirm("Supprimer ce son de la bibliothèque ?")){
+    sauver();a[i].supprime=true;SON.sauverAdmin(a);rendre()}};
+   d.append(nom,cat,etat,document.createElement("br"),bE,bA,bR,bD,bS);
+   zone.append(d);
+  });
+  // Sons personnalisés (enregistrements de l'administrateur)
+  const h=document.createElement("h4");h.textContent="Ajouter un enregistrement (adresse audio)";zone.append(h);
+  const inNom=document.createElement("input");inNom.placeholder="Nom du son";
+  const inUrl=document.createElement("input");inUrl.placeholder="https://…/son.mp3";inUrl.size=32;
+  const inCat=document.createElement("select");
+  cats.forEach(c=>{const o=document.createElement("option");o.textContent=c;inCat.append(o)});
+  const bAdd=document.createElement("button");bAdd.textContent="Ajouter (à valider)";
+  bAdd.onclick=()=>{if(!inNom.value.trim()||!inUrl.value.trim())return;
+   a.perso=a.perso||[];a.perso.push({nom:inNom.value.trim(),url:inUrl.value.trim(),
+    cat:inCat.value,statut:"propose",actif:true});
+   SON.sauverAdmin(a);rendre()};
+  zone.append(inNom,inUrl,inCat,bAdd);
+  (a.perso||[]).forEach((x,k)=>{if(x.supprime)return;
+   const d=document.createElement("div");
+   d.textContent=x.nom+" · "+x.cat+" · "+(x.statut==="approuve"?"✅ approuvé":x.statut==="refuse"?"❌ refusé":"⏳ à valider")+" ";
+   const bE=document.createElement("button");bE.textContent="🔊 Écouter";
+   bE.onclick=()=>SON.jouer(null,x.url);
+   const bA=document.createElement("button");bA.textContent="APPROUVER";
+   bA.onclick=()=>{x.statut="approuve";SON.sauverAdmin(a);rendre()};
+   const bR=document.createElement("button");bR.textContent="REFUSER";bR.className="sec";
+   bR.onclick=()=>{x.statut="refuse";SON.sauverAdmin(a);rendre()};
+   const bS=document.createElement("button");bS.textContent="Supprimer";bS.className="sec";
+   bS.onclick=()=>{x.supprime=true;SON.sauverAdmin(a);rendre()};
+   d.append(bE,bA,bR,bS);zone.append(d)});
+  // Séries proposées à examiner
+  const hs=document.createElement("h4");hs.textContent="Séries proposées (Son intrus)";zone.append(hs);
+  a.series=a.series||{};
+  const parCat={};bib.forEach(x=>(parCat[x.cat]=parCat[x.cat]||[]).push(x));
+  Object.keys(parCat).filter(c=>parCat[c].length>=3).slice(0,6).forEach(cat=>{
+   const serie=parCat[cat].slice(0,3);
+   const cle=cat+":"+serie.map(x=>x.nom).join(",");
+   const d=document.createElement("div");
+   d.textContent=cat+" : "+serie.map(x=>x.nom).join(", ")+" + 1 intrus · "+
+    (a.series[cle]==="approuve"?"✅ approuvée":a.series[cle]==="refuse"?"❌ refusée":"⏳ à examiner")+" ";
+   const bE=document.createElement("button");bE.textContent="🔊 Écouter la série";
+   bE.onclick=()=>SON.jouerSerie({epreuve:1,sons:serie.map(x=>x.i),urls:serie.map(x=>x.url||null)});
+   const bA=document.createElement("button");bA.textContent="APPROUVER";
+   bA.onclick=()=>{a.series[cle]="approuve";SON.sauverAdmin(a);rendre()};
+   const bR=document.createElement("button");bR.textContent="REFUSER";bR.className="sec";
+   bR.onclick=()=>{a.series[cle]="refuse";SON.sauverAdmin(a);rendre()};
+   d.append(bE,bA,bR);zone.append(d)});
+ }
+ rendre();
+})();
+
 document.querySelector("#admin-test").onclick=()=>mt&&mt.click();
 document.querySelector("#anim-test").onclick=()=>mt&&mt.click();
 document.querySelector("#admin-devinettes").onclick=()=>window.DEVINE&&window.DEVINE.admin();
@@ -1192,6 +1411,63 @@ function zoneManche(sel,p,mode){
     }else if(mode==="participant"&&deja&&!mc.close)
       info.textContent="Réponse envoyée ! En attente des autres…";
   }
+
+  if(mc.type==="son"&&window.SON){
+    const D=mc.son,noms=["","Le Son intrus","Le Son caché","La Séquence sonore"];
+    const deja=mc.ontRepondu.includes(moiParticipant);
+    const titre=document.createElement("p");
+    titre.textContent="🎧 SON MYSTÈRE — "+noms[D.epreuve]+" · "+["Facile","Intermédiaire","Expert"][D.niv];
+    titre.style.cssText="font-size:1.3rem;font-weight:800;text-align:center";z.append(titre);
+    const anim=document.createElement("div");anim.textContent="🎵 🎶 🎵";
+    anim.style.cssText="font-size:2.2rem;text-align:center";z.append(anim);
+    let ecoutes=0;const maxEcoutes=mc.ecoute2?2:1;
+    const bE=document.createElement("button");
+    const majE=()=>bE.textContent="🔊 ÉCOUTER ("+ecoutes+"/"+maxEcoutes+")";
+    majE();
+    const zone=document.createElement("div");zone.hidden=true;
+    bE.onclick=()=>{if(ecoutes>=maxEcoutes)return;ecoutes++;majE();
+      window.SON.jouerSerie(D);
+      const attente=D.epreuve===2?4200:D.sons.length*2100;
+      anim.textContent="🎧 … écoutez bien …";
+      setTimeout(()=>{anim.textContent="🎵 🎶 🎵";zone.hidden=false},attente)};
+    z.append(bE,zone);
+    if(mode==="participant"&&!mc.close&&!deja){
+      let choix=null;const seq=[];
+      const affSeq=document.createElement("p");
+      const bV=document.createElement("button");bV.textContent="VALIDER";bV.disabled=true;
+      if(D.epreuve===3){
+        const cons=document.createElement("p");
+        cons.textContent="Reproduisez la séquence de "+D.longueur+" sons, dans l’ordre entendu :";
+        zone.append(cons,affSeq);
+        D.pool.forEach(nom=>{const b=document.createElement("button");b.textContent=nom;
+          b.onclick=()=>{if(seq.length<D.longueur){seq.push(nom);
+            affSeq.textContent=seq.join(" → ");bV.disabled=seq.length!==D.longueur}};
+          zone.append(b)});
+        const bEff=document.createElement("button");bEff.textContent="⌫ Effacer le dernier";
+        bEff.className="sec";
+        bEff.onclick=()=>{seq.pop();affSeq.textContent=seq.join(" → ");bV.disabled=true};
+        zone.append(bEff);
+      }else{
+        D.options.forEach(o=>{const b=document.createElement("button");b.textContent=o;
+          b.onclick=()=>{choix=o;bV.disabled=false;
+            [...zone.querySelectorAll("button")].forEach(x=>x.style.outline="");
+            b.style.outline="4px solid #f4c65d"};
+          zone.append(b)});
+      }
+      bV.onclick=async()=>{bV.disabled=true;
+        const valeur=D.epreuve===3?seq.join(" → "):choix;
+        await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",
+          headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({participant:moiParticipant,valeur})});
+        info.textContent="Réponse envoyée ! En attente des autres…"};
+      zone.append(bV);
+    }else if(mode==="participant"&&deja&&!mc.close)
+      info.textContent="Réponse envoyée ! En attente des autres…";
+    if(mc.close&&mc.revelation){
+      const r=document.createElement("p");
+      r.textContent="✅ Réponse : "+mc.revelation;z.append(r);
+    }
+  }
   if(mc.close&&mc.resultats&&mc.resultats.length){
     const ul=document.createElement("ul");
     mc.resultats.forEach(r=>{const li=document.createElement("li");
@@ -1214,6 +1490,15 @@ if(btnLancer)btnLancer.onclick=async()=>{
     const V=window.FORMES.disposer(n);
     corps={type:"formes",figure:{n,nom:f.nom,diff:f.diff,pieces:f.pieces,cible:f.cible,
       W:V.W,H:V.H,ox:V.ox,oy:V.oy,ps0:V.ps}};
+  }
+  else if(partieAnim.jeu==="Son Mystère"){
+    const bib=window.SON.bibliotheque();
+    if(bib.length<8){alert("Approuvez d’abord au moins 8 sons dans l’espace administrateur (Gérer les sons).");return}
+    corps={type:"son",bib,
+      niv:{"Facile":0,"Intermédiaire":1,"Expert":2}[partieAnim.niveau]||0,
+      epreuve:+document.querySelector("#anim-son-epreuve").value,
+      ecoute2:document.querySelector("#anim-son-ecoute2").checked,
+      temps:+document.querySelector("#anim-son-temps").value||60};
   }
   else if(partieAnim.jeu==="Mon Correspondant")corps={type:"correspondant"};
   else if(partieAnim.jeu==="Anneaux enchevêtrés"){
