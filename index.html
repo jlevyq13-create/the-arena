@@ -889,7 +889,7 @@ function zoneManche(sel,p,mode){
   const z=document.querySelector(sel);if(!z)return;
   const mc=p.mancheEnCours;
   if(!mc){z.innerHTML="";mancheVue=null;return}
-  const cle=p.code+"-"+p.manche+"-"+mc.debut+"-"+(mc.phase||"")+"-"+(mc.close?"c":"o")+"-"+mc.reponsesRecues;
+  const cle=p.code+"-"+p.manche+"-"+mc.debut+"-"+(mc.phase||"")+"-"+(mc.tour||0)+"-"+(mc.close?"c":"o")+"-"+mc.reponsesRecues;
   if(mode==="participant"&&mancheVue===cle)return;
   if(mode==="participant")mancheVue=cle;
   z.innerHTML="";
@@ -1050,6 +1050,72 @@ function zoneManche(sel,p,mode){
       if(mode==="participant"&&deja&&!mc.close)info.textContent="Réponse envoyée ! En attente des autres…";
     }
   }
+
+  if(mc.type==="correspondant"){
+    const deja=mc.ontRepondu.includes(moiParticipant);
+    const phases={question:"Question : touchez le cercle "+mc.cible+" ! Le plus lent deviendra Grand Témoin.",
+      indice:"Indice "+mc.tour+" sur 5 — écrivez un indice pour votre correspondant.",
+      verrouillage:"Indice "+mc.tour+" reçu. Verrouillez votre choix si vous êtes sûr (définitif !) ou attendez le prochain indice."};
+    const ph=document.createElement("p");ph.style.fontWeight="700";
+    ph.textContent=mc.close?"Révélation des paires !":(phases[mc.phase]||"")+(mc.gt?" · Grand Témoin : "+mc.gt:"");
+    z.append(ph);
+    const salle=document.createElement("div");
+    (mc.salle||[]).forEach((j,i)=>{const d=document.createElement("p");
+      d.textContent=(i+1)+". "+j.prenom+(j.prenom===mc.gt?" (Grand Témoin)":"")+" : "+
+        j.traits.map(x=>x.replace(/^(Je suis |Je porte |J’ai |Je )/,"")).join(", ");
+      salle.append(d)});
+    z.append(salle);
+    if(mc.close&&(mc.revelation||[]).length){
+      mc.revelation.forEach(r=>{const d=document.createElement("p");d.className="q";
+        d.textContent=r.a+(r.aJuste?" ✓":" ✗")+"  et  "+r.b+(r.bJuste?" ✓":" ✗");z.append(d)});
+    }
+    if(mode==="participant"&&!mc.close){
+      const role=document.createElement("p");role.style.fontWeight="700";z.append(role);
+      let prive={};
+      const envoyer=async v=>{
+        const r=await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({participant:moiParticipant,valeur:v})});
+        const rep=await r.json();if(!r.ok){info.textContent=rep.erreur||"Refusé";return false}
+        info.textContent="Réponse envoyée !";return true};
+      fetch("/api/parties/"+codeParticipant+"/prive?participant="+encodeURIComponent(moiParticipant))
+        .then(r=>r.json()).then(r=>{prive=r;role.textContent=r.texte||"";
+          if(r.role==="temoin"&&!mc.parisRecus){
+            const autres=p.participants.filter(j=>j.id!==moiParticipant);
+            const nbParis=Math.min(3,Math.floor((p.participants.length-1)/2));
+            const sels=Array.from({length:nbParis},(_,k)=>{const lab=document.createElement("p");lab.textContent="Paire "+(k+1);z.append(lab);
+              return [0,1].map(m=>{const sel=document.createElement("select");
+                autres.forEach(j=>{const o=document.createElement("option");o.value=j.id;o.textContent=j.prenom;sel.append(o)});
+                sel.selectedIndex=(2*k+m)%autres.length;z.append(sel);return sel})});
+            const b=document.createElement("button");b.textContent="Valider mes paris";
+            b.onclick=async()=>{if(await envoyer(JSON.stringify(sels.map(([a,c])=>[a.value,c.value]))))b.disabled=true};
+            z.append(b);
+          }
+        }).catch(()=>{});
+      if(deja)info.textContent="Réponse envoyée ! En attente des autres…";
+      else if(mc.phase==="question"){
+        [["bleu","#3b82f6"],["rouge","#ef4444"],["vert","#22c55e"]]
+          .sort(()=>Math.random()-.5).forEach(([nom,c])=>{
+            const b=document.createElement("button");b.setAttribute("aria-label",nom);
+            b.style.cssText="width:84px;height:84px;border-radius:50%;background:"+c+";margin:8px";
+            b.onclick=async()=>{z.querySelectorAll("button").forEach(x=>x.disabled=true);await envoyer(nom)};
+            z.append(b)});
+      }else if(mc.phase==="indice"){
+        const inp=document.createElement("input");inp.maxLength=60;
+        inp.placeholder="Votre indice (ni nom, ni numéro, ni insulte)";
+        const b=document.createElement("button");b.textContent="Envoyer mon indice";
+        b.onclick=async()=>{if(await envoyer(inp.value)){b.disabled=true;inp.disabled=true}};
+        z.append(inp,b);
+      }else if(mc.phase==="verrouillage"){
+        p.participants.filter(j=>j.id!==moiParticipant&&j.prenom!==mc.gt).forEach(j=>{
+          const b=document.createElement("button");b.textContent="Verrouiller : "+j.prenom;b.className="sec";
+          b.onclick=async()=>{if(b.dataset.sur){if(await envoyer(j.id))z.querySelectorAll("button").forEach(x=>x.disabled=true)}
+            else{b.dataset.sur=1;b.textContent="Sûr ? Définitif. Touchez encore : "+j.prenom}};
+          z.append(b)});
+        if(mc.tour<5){const b=document.createElement("button");b.textContent="Attendre le prochain indice";
+          b.onclick=async()=>{if(await envoyer("attendre"))z.querySelectorAll("button").forEach(x=>x.disabled=true)};
+          z.append(b)}
+      }
+    }
+  }
   if(mc.close&&mc.resultats&&mc.resultats.length){
     const ul=document.createElement("ul");
     mc.resultats.forEach(r=>{const li=document.createElement("li");
@@ -1065,6 +1131,7 @@ if(btnLancer)btnLancer.onclick=async()=>{
   if(partieAnim.jeu==="Réflexe")corps={type:"reflexe"};
   else if(partieAnim.jeu==="L’Espion")corps={type:"espion"};
   else if(partieAnim.jeu==="L’Œil de Lynx")corps={type:"lynx"};
+  else if(partieAnim.jeu==="Mon Correspondant")corps={type:"correspondant"};
   else if(partieAnim.jeu==="Anneaux enchevêtrés"){
     const niv={"Facile":0,"Intermédiaire":1,"Expert":2}[partieAnim.niveau]||0;
     const seeds=window.ANNEAUX.SEEDS[niv];

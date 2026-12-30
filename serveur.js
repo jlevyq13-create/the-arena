@@ -45,8 +45,8 @@ function vuePublique(p) {
       type: mc.type, question: mc.question, options: mc.options || null,
       cible: mc.cible != null ? mc.cible : null, vitesse: mc.vitesse || null,
       duree: mc.duree, debut: mc.debut, close: !!mc.close,
-      reponsesRecues: Object.keys(mc.type === "espion" ? mc.saisies : mc.reponses).length,
-      ontRepondu: Object.keys(mc.type === "espion" ? mc.saisies : mc.reponses),
+      reponsesRecues: Object.keys((mc.type === "espion" || mc.type === "correspondant") ? mc.saisies : mc.reponses).length,
+      ontRepondu: Object.keys((mc.type === "espion" || mc.type === "correspondant") ? mc.saisies : mc.reponses),
     };
     if (mc.type === "lynx") {
       v.mancheEnCours.epreuve = mc.epreuve;
@@ -67,6 +67,16 @@ function vuePublique(p) {
     if (mc.type === "trait") {
       v.mancheEnCours.figure = mc.figure;
       if (mc.close) v.mancheEnCours.sol = mc.sol;
+    }
+    if (mc.type === "correspondant") {
+      v.mancheEnCours.phase = mc.phase;
+      v.mancheEnCours.tour = mc.tour;
+      v.mancheEnCours.cible = mc.phase === "question" ? mc.cible : null;
+      v.mancheEnCours.gt = mc.gt ? (p.participants.find(x => x.id === mc.gt) || {}).prenom : null;
+      v.mancheEnCours.salle = p.participants.map(x => ({ id: x.id, prenom: x.prenom, traits: mc.traits[x.id] }));
+      v.mancheEnCours.verrouilles = Object.keys(mc.verrous).length;
+      v.mancheEnCours.parisRecus = !!mc.paris;
+      if (mc.close) v.mancheEnCours.revelation = mc.revelation;
     }
     if (mc.type === "espion") {
       const nom = id => (p.participants.find(x => x.id === id) || {}).prenom || "?";
@@ -176,10 +186,69 @@ function genererLynx(p) {
   return { ...base, question: "👁️ L’Œil de Lynx — Intrus : touchez l’intrus",
     colonnes: N.c, grilles: [g], sol: [String(i)], phase: "jeu" };
 }
+
+// --- Mon Correspondant en direct ---
+const CORR_PTS = [100, 80, 60, 40, 20];
+const corrTraits = c => ["Je suis " + (c & 1 ? "une femme" : "un homme"),
+  "Je porte du " + ["bleu", "noir", "rouge", "vert", "blanc"][(c >> 4) % 5],
+  c & 2 ? "Je porte des lunettes" : "Je n’ai pas de lunettes",
+  c & 4 ? "J’ai les cheveux courts" : "J’ai les cheveux longs",
+  c & 8 ? "Je porte une montre" : "Je ne porte pas de montre",
+  "Mes chaussures sont " + ["noires", "blanches", "brunes"][c % 3]];
+function corrPaires(p, mc) {
+  const autres = melange(p.participants.map(x => x.id).filter(id => id !== mc.gt));
+  mc.paires = {};
+  for (let k = 0; k < autres.length; k += 2) {
+    mc.paires[autres[k]] = autres[k + 1];
+    mc.paires[autres[k + 1]] = autres[k];
+  }
+  mc.phase = "indice"; mc.tour = 1; mc.saisies = {};
+}
+function corrClore(p, mc) {
+  mc.close = true; mc.phase = "revelation";
+  const nom = id => (p.participants.find(x => x.id === id) || {}).prenom || "?";
+  mc.resultats = [];
+  for (const part of p.participants) {
+    let gains = 0;
+    if (part.id === mc.gt) {
+      const bons = (mc.paris || []).filter(([a, b]) => mc.paires[a] === b).length;
+      gains = bons * 50;
+    } else if (mc.verrous[part.id] && mc.verrous[part.id].choix === mc.paires[part.id]) {
+      gains = CORR_PTS[mc.verrous[part.id].tour - 1] || 0;
+    }
+    part.points += gains;
+    mc.resultats.push({ prenom: part.prenom, gains, points: part.points });
+  }
+  mc.revelation = Object.keys(mc.paires)
+    .filter(id => id < mc.paires[id])
+    .map(id => ({ a: nom(id), b: nom(mc.paires[id]),
+      aJuste: !!(mc.verrous[id] && mc.verrous[id].choix === mc.paires[id]),
+      bJuste: !!(mc.verrous[mc.paires[id]] && mc.verrous[mc.paires[id]].choix === id) }));
+}
+function corrAvancer(p, mc) {
+  if (mc.phase === "question") {
+    // Grand Témoin : réponse fausse la plus lente, sinon la plus lente.
+    const entrees = Object.entries(mc.saisies);
+    const faux = entrees.filter(([, v]) => v.couleur !== mc.cible);
+    const pool = faux.length ? faux : entrees;
+    mc.gt = pool.sort((a, b) => b[1].temps - a[1].temps)[0][0];
+    corrPaires(p, mc);
+  } else if (mc.phase === "indice") {
+    for (const [id, texte] of Object.entries(mc.saisies))
+      (mc.recus[mc.paires[id]] = mc.recus[mc.paires[id]] || []).push(texte);
+    mc.phase = "verrouillage"; mc.saisies = {};
+  } else if (mc.phase === "verrouillage") {
+    if (mc.tour >= 5) corrClore(p, mc);
+    else { mc.tour++; mc.phase = "indice"; mc.saisies = {}; }
+  }
+  mc.debut = Date.now();
+}
+
 function cloreManche(p) {
   const mc = p.mancheEnCours;
   if (!mc || mc.close) return;
   if (mc.type === "espion") { avancerEspion(p); return; }
+  if (mc.type === "correspondant" && !mc.close) { corrAvancer(p, mc); return; }
   if (mc.type === "lynx" && mc.phase === "voir") { mc.phase = "jeu"; mc.debut = Date.now(); return; }
   mc.close = true;
   for (const [id, r] of Object.entries(mc.reponses)) {
@@ -262,7 +331,23 @@ async function api(req, res, url) {
   if (sous === "/manche" && req.method === "POST") {
     const b = await corps(req);
     cloreManche(p);
-    if (b.type === "anneaux") {
+    if (b.type === "correspondant") {
+      if (p.participants.length < 5)
+        return json(res, 409, { erreur: "Mon Correspondant demande au moins 5 participants." });
+      const codes = melange([...Array(80).keys()]);
+      const traits = {};
+      p.participants.forEach((x, i) => traits[x.id] = corrTraits(codes[i]));
+      const impair = p.participants.length % 2 === 1;
+      p.mancheEnCours = {
+        type: "correspondant", traits, gt: null, paires: {}, recus: {},
+        verrous: {}, paris: null, saisies: {}, tour: 0,
+        phase: impair ? "question" : "indice",
+        cible: ["bleu", "rouge", "vert"][crypto.randomInt(3)],
+        question: "💌 Mon Correspondant",
+        duree: 600, debut: Date.now(), reponses: {}, close: false,
+      };
+      if (!impair) { p.mancheEnCours.tour = 1; corrPaires(p, p.mancheEnCours); }
+    } else if (b.type === "anneaux") {
       if (!b.L || !Array.isArray(b.L.rings) || !Array.isArray(b.L.links))
         return json(res, 400, { erreur: "Puzzle invalide." });
       p.mancheEnCours = {
@@ -336,6 +421,47 @@ async function api(req, res, url) {
     if (!mc || mc.close) return json(res, 409, { erreur: "Aucune manche en cours." });
     const part = p.participants.find(x => x.id === b.participant);
     if (!part) return json(res, 404, { erreur: "Participant introuvable." });
+    if (mc.type === "correspondant") {
+      const v = b.valeur;
+      if (mc.phase === "question") {
+        if (mc.saisies[part.id]) return json(res, 409, { erreur: "Réponse déjà envoyée." });
+        mc.saisies[part.id] = { couleur: v, temps: Date.now() - mc.debut };
+        if (Object.keys(mc.saisies).length >= p.participants.length) corrAvancer(p, mc);
+      } else if (part.id === mc.gt) {
+        let paris;
+        try { paris = JSON.parse(v); } catch { return json(res, 400, { erreur: "Paris invalides." }); }
+        const plats = Array.isArray(paris) ? paris.flat() : [];
+        const nbParis = Math.min(3, Math.floor((p.participants.length - 1) / 2));
+        if (!Array.isArray(paris) || paris.length !== nbParis || new Set(plats).size !== nbParis * 2 ||
+            plats.some(id => id === mc.gt || !p.participants.some(x => x.id === id)))
+          return json(res, 400, { erreur: "Choisissez des personnes différentes pour chaque paire." });
+        mc.paris = paris;
+      } else if (mc.phase === "indice") {
+        if (mc.saisies[part.id] != null) return json(res, 409, { erreur: "Indice déjà envoyé." });
+        const t = String(v || "").trim();
+        const interdit = /\d|idiot|stupide|moche|gros|con\b|merde/i.test(t) ||
+          p.participants.some(x => t.toLowerCase().includes(x.prenom.toLowerCase()));
+        if (!t || interdit) return json(res, 400, { erreur: "Indice refusé : ni nom, ni numéro, ni insulte." });
+        mc.saisies[part.id] = t.slice(0, 60);
+        const attendus = p.participants.length - (mc.gt ? 1 : 0);
+        if (Object.keys(mc.saisies).length >= attendus) corrAvancer(p, mc);
+      } else if (mc.phase === "verrouillage") {
+        if (mc.saisies[part.id] != null) return json(res, 409, { erreur: "Choix déjà envoyé." });
+        if (v && v !== "attendre") {
+          if (mc.verrous[part.id]) return json(res, 409, { erreur: "Votre choix est déjà verrouillé." });
+          if (v === part.id || v === mc.gt || !p.participants.some(x => x.id === v))
+            return json(res, 400, { erreur: "Choix invalide." });
+          mc.verrous[part.id] = { choix: v, tour: mc.tour };
+        } else if (mc.tour >= 5 && !mc.verrous[part.id]) {
+          return json(res, 400, { erreur: "Dernier tour : verrouillez votre choix." });
+        }
+        mc.saisies[part.id] = v || "attendre";
+        const attendus = p.participants.length - (mc.gt ? 1 : 0);
+        if (Object.keys(mc.saisies).length >= attendus) corrAvancer(p, mc);
+      }
+      sauvegarder(); diffuser(p.code);
+      return json(res, 200, { recue: true, close: mc.close, phase: mc.phase });
+    }
     if (mc.type === "espion") {
       if (mc.saisies[part.id] != null) return json(res, 409, { erreur: "Réponse déjà envoyée." });
       const v = b.valeur;
@@ -431,7 +557,18 @@ async function api(req, res, url) {
   if (sous === "/prive" && req.method === "GET") {
     const id = new URL(req.url, "http://x").searchParams.get("participant");
     const mc = p.mancheEnCours;
-    if (!mc || mc.type !== "espion" || !p.participants.some(x => x.id === id))
+    if (!mc || !p.participants.some(x => x.id === id))
+      return json(res, 404, { erreur: "Aucune information privée." });
+    if (mc.type === "correspondant") {
+      if (id === mc.gt)
+        return json(res, 200, { role: "temoin", texte: "👑 Vous êtes le Grand Témoin ! Pariez sur les paires : 50 points par paire juste." });
+      return json(res, 200, { role: "joueur", recus: mc.recus[id] || [],
+        verrou: mc.verrous[id] || null,
+        texte: mc.phase === "question" ? "Répondez à la question : le plus lent deviendra Grand Témoin."
+          : "Indices reçus de votre correspondant : " + ((mc.recus[id] || []).length
+            ? (mc.recus[id]).map(x => "« " + x + " »").join(" · ") : "aucun pour l’instant") });
+    }
+    if (mc.type !== "espion")
       return json(res, 404, { erreur: "Aucune information privée." });
     const estEspion = mc.espions.includes(id);
     return json(res, 200, estEspion
