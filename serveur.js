@@ -20,7 +20,10 @@ const TYPES = {
 };
 
 // --- Parties (source de vérité côté serveur) ---
-const FICHIER_DONNEES = path.join(__dirname, "data", "parties.json");
+// Sur un hébergeur (Render…), pointer ARENA_DATA_DIR vers un disque
+// persistant : sinon chaque redéploiement/redémarrage efface les parties.
+const FICHIER_DONNEES = path.join(process.env.ARENA_DATA_DIR || path.join(__dirname, "data"), "parties.json");
+const DEMARRE_LE = new Date().toISOString();
 let parties = {};
 try { parties = JSON.parse(fs.readFileSync(FICHIER_DONNEES, "utf8")) || {}; } catch (e) { parties = {}; }
 const auditeurs = {}; // code -> Set de réponses SSE
@@ -308,7 +311,7 @@ function corps(req) {
 }
 
 async function api(req, res, url) {
-  if (url === "/api/sante") return json(res, 200, { ok: true, app: "THE ARENA", espaces: ["admin", "animateur", "tv", "jouer"] });
+  if (url === "/api/sante") return json(res, 200, { ok: true, app: "THE ARENA", espaces: ["admin", "animateur", "tv", "jouer"], demarreLe: DEMARRE_LE, parties: Object.keys(parties).length });
 
   if (url === "/api/parties" && req.method === "POST") {
     const b = await corps(req);
@@ -329,7 +332,7 @@ async function api(req, res, url) {
   const m = url.match(/^\/api\/parties\/(\d{6})(\/.*)?$/);
   if (!m) return json(res, 404, { erreur: "Route inconnue" });
   const p = parties[m[1]];
-  if (!p) return json(res, 404, { erreur: "Partie introuvable. Vérifiez le code." });
+  if (!p) return json(res, 404, { erreur: "Partie introuvable. Vérifiez le code, ou demandez-en un nouveau à l’animateur : la partie a peut-être été fermée, ou le serveur a redémarré." });
   const sous = m[2] || "";
 
   if (sous === "" && req.method === "GET") return json(res, 200, vuePublique(p));

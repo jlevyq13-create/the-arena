@@ -63,3 +63,16 @@ Une seule plateforme, quatre entrées : `/admin` (administrateur),
 `/animateur` (contrôle des parties), `/tv` (écran public télévision),
 `/jouer` (participant sur téléphone). L'accueil `/` permet de choisir
 son espace. Vérification du serveur : `/api/sante`.
+
+
+## Hébergement Internet (Render ou autre)
+
+Le serveur écoute sur `PORT` (fourni par l'hébergeur). Attention : les
+parties sont sauvegardées dans `data/parties.json`, sur le disque de la
+machine. Sur Render en offre gratuite, ce disque est éphémère : chaque
+redéploiement (par exemple après un nouvel envoi sur GitHub) et chaque
+redémarrage efface les parties en cours, et les participants reçoivent
+« Partie introuvable ». Pour une vraie soirée : créer la partie après le
+dernier déploiement et ne rien pousser sur GitHub pendant la partie, ou
+attacher un disque persistant et définir la variable `ARENA_DATA_DIR`
+vers son chemin (par exemple `/var/data`).
