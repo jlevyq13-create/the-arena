@@ -58,7 +58,13 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <h3>Tableau de bord</h3><div id="admin-stats" class="g"></div>
 <h3>Activation des jeux</h3><p>Un jeu désactivé disparaît des choix offerts aux participants. Le changement s’applique au rechargement de l’accueil.</p>
 <div id="admin-jeux"></div>
-<p>À venir : catégories et niveaux détaillés, statistiques des parties, paramètres généraux.</p>
+<h3>Catégories</h3><div id="admin-cats"></div>
+<h3>Ajouter un jeu ou un quiz</h3>
+<p>Le catalogue est extensible : ajoutez un jeu ici, il apparaît aussitôt au catalogue (statut « Bientôt » jusqu’à ce que son module soit branché).</p>
+<form id="form-jeu"><label for="jeu-nom">Nom du jeu</label><input id="jeu-nom" maxlength="40" placeholder="Ex. : Mémoire des couleurs">
+<label for="jeu-cat">Catégorie</label><input id="jeu-cat" maxlength="40" placeholder="Ex. : Observation, Quiz, Rapidité…">
+<button>Ajouter au catalogue</button></form><p id="etat-jeu" role="status"></p>
+<p>À venir : statistiques des parties et paramètres généraux.</p>
 </section>
 <section id="espace-animateur" hidden>
 <button class="sec" data-espace="accueil">Retour à l’accueil</button>
@@ -94,6 +100,8 @@ if(!window.claude)window.claude={use:async nom=>nom==="user"?{id:async()=>"local
 const JEUX=[["Mon Correspondant",true,"Déduction et social"],["L’Œil de Lynx",true,"Observation"],["Son Mystère",true,"Écoute"],["L’Espion",true,"Déduction et bluff"],["Le Trait impossible",true,"Logique et tracé"],["Anneaux enchevêtrés",true,"Puzzle"],["Le Grand Défi des devinettes",true,"Quiz"],["Réflexe",false,"Rapidité"]];
 const $=s=>document.querySelector(s);let db=null,uid=null,parties=[],courante=null;
 const ACTIFS=(()=>{try{return JSON.parse(localStorage.getItem("arena-jeux-actifs"))||{}}catch(e){return{}}})();
+const JEUX_PERSO=(()=>{try{return JSON.parse(localStorage.getItem("arena-jeux-perso"))||[]}catch(e){return[]}})();
+for(const j of JEUX_PERSO)if(!JEUX.some(x=>x[0]===j.nom))JEUX.push([j.nom,false,j.cat||"Nouveau"]);
 for(const[n,on0,cat]of JEUX){const on=on0&&ACTIFS[n]!==false;const li=document.createElement("li");li.textContent=n+" — "+cat+(on0&&!on?" (désactivé)":"");if(on)li.className="on";const s=document.createElement("span");s.textContent=on?"En test":"Bientôt";li.append(s);const b=document.createElement("button");b.textContent=on?"Voir "+n:"Pas encore construit";b.disabled=!on;const k=JEUX.findIndex(j=>j[0]===n);b.onclick=()=>window.lancer(k);li.append(b);if(k===1){b.remove();["Différences","Mémoire","Intrus"].forEach((t,ep)=>{const c=document.createElement("button");c.textContent="Épreuve "+(ep+1)+" : "+t;c.onclick=()=>window.lancer(1,ep);li.append(c)})}if(k===6){const c=document.createElement("button");c.textContent="Gérer les devinettes";c.onclick=()=>window.DEVINE.admin();li.append(c)}$("#jeux").append(li)}
 function vue(v){for(const s of document.querySelectorAll("section"))s.hidden=s.id!==v;scrollTo(0,0)}
 document.querySelectorAll("[data-vue]").forEach(b=>b.onclick=()=>vue(b.dataset.vue));
@@ -787,6 +795,17 @@ if(stats){
     b.onclick=()=>{ACTIFS[n]=ACTIFS[n]===false?true:false;try{localStorage.setItem("arena-jeux-actifs",JSON.stringify(ACTIFS))}catch(e){}maj()};
     zone.append(b)});
 }
+const cats=document.querySelector("#admin-cats");
+if(cats){const par={};JEUX.forEach(([n,on,c])=>par[c]=(par[c]||0)+1);
+ cats.textContent=Object.entries(par).map(([c,n])=>c+" : "+n).join(" · ")}
+const fj=document.querySelector("#form-jeu");
+if(fj)fj.onsubmit=e=>{e.preventDefault();
+ const nom=document.querySelector("#jeu-nom").value.trim(),cat=document.querySelector("#jeu-cat").value.trim()||"Nouveau";
+ const etat=document.querySelector("#etat-jeu");
+ if(!nom){etat.textContent="Donnez un nom au jeu.";return}
+ if(JEUX.some(j=>j[0].toLowerCase()===nom.toLowerCase())){etat.textContent="Ce jeu est déjà au catalogue.";return}
+ JEUX_PERSO.push({nom,cat});try{localStorage.setItem("arena-jeux-perso",JSON.stringify(JEUX_PERSO))}catch(err){}
+ etat.textContent="« "+nom+" » ajouté au catalogue ("+cat+"). Rechargez la page pour le voir à l’accueil.";fj.reset()};
 document.querySelector("#form-rejoindre").onsubmit=e=>{
   e.preventDefault();
   const code=document.querySelector("#code-partie").value.trim();
