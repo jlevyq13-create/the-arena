@@ -50,3 +50,9 @@ Ou simplement ouvrir `index.html` dans un navigateur.
 - ✅ Sauvegarde locale des parties, questions et progressions.
 - ⏳ Connexion réelle des participants avec le code de partie (multijoueur en salle).
 - ⏳ Jeu « Réflexe ».
+
+## Architecture et plan
+
+L'audit de l'existant et le plan d'organisation en 4 espaces
+(administrateur, animateur, télévision, participant) sont dans
+[`docs/AUDIT-ET-PLAN.md`](docs/AUDIT-ET-PLAN.md).
