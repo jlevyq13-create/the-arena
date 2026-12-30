@@ -20,9 +20,16 @@ li{list-style:none;padding:14px 0;border-bottom:1px solid #2c356b}ul{padding:0}
 li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 .code{font-size:clamp(2.6rem,15vw,4.5rem);letter-spacing:.12em;color:var(--turq);text-align:center;margin:12px 0}
 #etat{color:var(--turq);min-height:1.5em}[hidden]{display:none}
-.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g>*{background:var(--bloc);border-radius:12px;padding:8px;font-size:.9rem}.rond{width:30%;height:90px;border-radius:50%;margin-right:3%}select{width:100%;min-height:48px;background:var(--bloc);color:var(--texte);font:inherit;margin-top:6px}.dv{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dv div{border-radius:6px;padding:22px 10px;text-align:center;font-weight:600;font-size:1.25rem;min-height:110px}.q{font:800 1.5rem Unbounded,system-ui;color:var(--texte)}.anim>*{animation:pop .4s both}@keyframes pop{from{transform:scale(.85);opacity:0}}textarea{background:var(--bloc);color:var(--texte);font:inherit}@media (prefers-reduced-motion){.anim>*{animation:none}}</style></head><body><main>
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g>*{background:var(--bloc);border-radius:12px;padding:8px;font-size:.9rem}.rond{width:30%;height:90px;border-radius:50%;margin-right:3%}select{width:100%;min-height:48px;background:var(--bloc);color:var(--texte);font:inherit;margin-top:6px}.dv{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dv div{border-radius:6px;padding:22px 10px;text-align:center;font-weight:600;font-size:1.25rem;min-height:110px}.q{font:800 1.5rem Unbounded,system-ui;color:var(--texte)}.anim>*{animation:pop .4s both}@keyframes pop{from{transform:scale(.85);opacity:0}}textarea{background:var(--bloc);color:var(--texte);font:inherit}.espaces{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}.espaces button{min-height:84px;margin:0;text-align:left;padding:14px}.espaces small{display:block;font-weight:400;color:var(--doux);margin-top:4px}.tv{text-align:center;padding:40px 10px}.tv h2{font-size:clamp(2rem,9vw,4rem)}@media (prefers-reduced-motion){.anim>*{animation:none}}</style></head><body><main>
 <section id="accueil">
 <div class="arene"><h1>THE ARENA</h1><p>Observe, écoute, réfléchis, joue !</p></div>
+<h2>Choisissez votre espace</h2>
+<div class="espaces">
+<button class="sec" data-espace="admin">🛠️ Administrateur<small>Gérer la plateforme et les contenus</small></button>
+<button class="sec" data-espace="animateur">🎤 Animateur<small>Créer et diriger les parties</small></button>
+<button class="sec" data-espace="tv">📺 Télévision<small>Écran public, visible de loin</small></button>
+<button class="sec" data-espace="participant">📱 Participant<small>Rejoindre avec un code</small></button>
+</div>
 <button id="modetest" class="sec">MODE TEST (administrateur)</button>
 <button id="rep">Tester le jeu maintenant, sans inscrits</button>
 <button class="sec" data-vue="creer">Créer une partie Mon Correspondant</button><h2>Catalogue des jeux, par catégorie</h2><p>Chaque jeu est jouable dès maintenant en mode test, avec des joueurs simulés.</p><ul id="jeux"></ul>
@@ -42,7 +49,38 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <button id="retry" hidden>Réessayer la sauvegarde</button>
 <button id="essai">Tester sans inscrits (joueurs simulés)</button>
 <p>La connexion des participants n’est pas encore construite : ce code ne permet pas encore de rejoindre la partie.</p>
-</section><section id="jeu" hidden><button class="sec" id="quit">Quitter la répétition</button><div id="scene"></div></section><section id="test" hidden><button class="sec" id="sortir">Quitter le mode test</button><div id="sim"></div></section><section id="devi" hidden></section></main>
+</section><section id="jeu" hidden><button class="sec" id="quit">Quitter la répétition</button><div id="scene"></div></section><section id="test" hidden><button class="sec" id="sortir">Quitter le mode test</button><div id="sim"></div></section><section id="devi" hidden></section><section id="espace-admin" hidden>
+<button class="sec" data-espace="accueil">Retour à l’accueil</button>
+<h2>🛠️ Espace administrateur</h2>
+<p>Gestion de la plateforme, sans intervenir dans une partie en cours.</p>
+<button class="sec" id="admin-devinettes">Gérer les devinettes</button>
+<button class="sec" id="admin-test">Mode test et simulateur de participants</button>
+<p>À venir dans cette étape : tableau de bord, activation des jeux, catégories et niveaux, statistiques et paramètres généraux.</p>
+</section>
+<section id="espace-animateur" hidden>
+<button class="sec" data-espace="accueil">Retour à l’accueil</button>
+<h2>🎤 Espace animateur</h2>
+<p>Centre de commande des parties : créer, démarrer, mettre en pause, passer à la manche suivante, consulter les scores.</p>
+<button data-vue="creer">Créer une partie Mon Correspondant</button>
+<button class="sec" id="anim-test">Tester avec des joueurs simulés</button>
+<p>À venir : participants connectés en direct, code numérique et QR code, contrôles complets de la partie.</p>
+</section>
+<section id="espace-tv" hidden>
+<div class="tv"><h2>THE ARENA</h2><p>Observe, écoute, réfléchis, joue !</p>
+<p>Écran public : seules les informations destinées à tous s’affichent ici. Aucune commande, aucune réponse secrète.</p>
+<p>En attente d’une partie…</p></div>
+<button class="sec" data-espace="accueil">Retour à l’accueil</button>
+</section>
+<section id="espace-participant" hidden>
+<button class="sec" data-espace="accueil">Retour à l’accueil</button>
+<h2>📱 Rejoindre une partie</h2>
+<form id="form-rejoindre"><label for="code-partie">Code de la partie</label>
+<input id="code-partie" inputmode="numeric" autocomplete="off" placeholder="Ex. : 123456">
+<label for="prenom">Votre prénom ou pseudonyme</label>
+<input id="prenom" maxlength="24" autocomplete="name" placeholder="Ex. : Léa">
+<button>Rejoindre la salle d’attente</button></form>
+<p id="etat-participant" role="status"></p>
+</section></main>
 <script>
 // Hors de Claude : sauvegarde dans le navigateur de l'appareil
 if(!window.claude)window.claude={use:async nom=>nom==="user"?{id:async()=>"local"}:{collection:p=>{const pre="arenadb:"+p+"/";
@@ -712,6 +750,33 @@ function jouer(n,reprise){clearInterval(tic);const L=NIV[n],V=disposer(n);if(!re
  addEventListener("pagehide",sauver,{once:true})}
 el("button","Voir Le Défi des formes",li,async()=>{for(const s of document.querySelectorAll("section"))s.hidden=s!==Z;scrollTo(0,0);Z.replaceChildren();el("p","Chargement…");await(pret=pret||charger());menu()});
 window.FORMES={NIV,disposer,verifier,forme,etat:()=>D};
+})();
+</script>
+<script>
+// Étape 1 — navigation des 4 espaces (administrateur, animateur, télévision, participant)
+(()=>{
+const ROUTES={admin:"espace-admin",animateur:"espace-animateur",tv:"espace-tv",jouer:"espace-participant",participant:"espace-participant",accueil:"accueil"};
+const montrer=id=>{for(const sec of document.querySelectorAll("main > section"))sec.hidden=sec.id!==id;scrollTo(0,0)};
+window.ARENA_ESPACE=montrer;
+document.querySelectorAll("[data-espace]").forEach(b=>b.onclick=()=>{
+  const cible=ROUTES[b.dataset.espace]||"accueil";montrer(cible);
+  try{history.replaceState(null,"",b.dataset.espace==="accueil"?"/":"/"+(b.dataset.espace==="participant"?"jouer":b.dataset.espace))}catch(e){}
+});
+const chemin=location.pathname.replace(/\/+$/,"").split("/").pop();
+if(ROUTES[chemin])montrer(ROUTES[chemin]);
+const mt=document.querySelector("#modetest");
+document.querySelector("#admin-test").onclick=()=>mt&&mt.click();
+document.querySelector("#anim-test").onclick=()=>mt&&mt.click();
+document.querySelector("#admin-devinettes").onclick=()=>window.DEVINE&&window.DEVINE.admin();
+document.querySelector("#form-rejoindre").onsubmit=e=>{
+  e.preventDefault();
+  const code=document.querySelector("#code-partie").value.trim();
+  const prenom=document.querySelector("#prenom").value.trim();
+  const etat=document.querySelector("#etat-participant");
+  if(!code||!prenom){etat.textContent="Entrez le code de la partie et votre prénom.";return}
+  try{localStorage.setItem("arena-participant",JSON.stringify({code,prenom}))}catch(err){}
+  etat.textContent="Bienvenue "+prenom+" ! Code "+code+" enregistré sur cet appareil. La connexion en direct à la partie arrive à l’étape de synchronisation.";
+};
 })();
 </script>
 </body></html>

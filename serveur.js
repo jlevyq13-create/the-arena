@@ -18,7 +18,14 @@ const TYPES = {
 
 const serveur = http.createServer((req, res) => {
   const url = decodeURIComponent((req.url || "/").split("?")[0]);
-  const relatif = url === "/" ? "index.html" : url.replace(/^\/+/, "");
+  if (url === "/api/sante") {
+    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+    res.end(JSON.stringify({ ok: true, app: "THE ARENA", espaces: ["admin", "animateur", "tv", "jouer"] }));
+    return;
+  }
+  // Les 4 espaces sont des routes de la même plateforme (une seule application).
+  const ESPACES = ["/", "/admin", "/animateur", "/tv", "/jouer", "/participant"];
+  const relatif = ESPACES.includes(url) ? "index.html" : url.replace(/^\/+/, "");
   const fichier = path.join(__dirname, relatif);
   if (!fichier.startsWith(__dirname)) {
     res.writeHead(403).end("Interdit");

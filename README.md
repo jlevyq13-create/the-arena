@@ -56,3 +56,10 @@ Ou simplement ouvrir `index.html` dans un navigateur.
 L'audit de l'existant et le plan d'organisation en 4 espaces
 (administrateur, animateur, télévision, participant) sont dans
 [`docs/AUDIT-ET-PLAN.md`](docs/AUDIT-ET-PLAN.md).
+
+## Les 4 espaces (étape 1)
+
+Une seule plateforme, quatre entrées : `/admin` (administrateur),
+`/animateur` (contrôle des parties), `/tv` (écran public télévision),
+`/jouer` (participant sur téléphone). L'accueil `/` permet de choisir
+son espace. Vérification du serveur : `/api/sante`.
