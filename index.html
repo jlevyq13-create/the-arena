@@ -117,7 +117,7 @@ if(!window.claude)window.claude={use:async nom=>nom==="user"?{id:async()=>"local
  return{doc,get:async()=>({docs:Object.keys(localStorage).filter(k=>k.startsWith(pre)).map(k=>({id:k.slice(pre.length),data:()=>JSON.parse(localStorage.getItem(k))}))})}}}};
 </script>
 <script>
-const JEUX=[["Mon Correspondant",true,"Déduction et social"],["L’Œil de Lynx",true,"Observation"],["Son Mystère",true,"Écoute"],["L’Espion",true,"Déduction et bluff"],["Le Trait impossible",true,"Logique et tracé"],["Anneaux enchevêtrés",true,"Puzzle"],["Le Grand Défi des devinettes",true,"Quiz"],["Réflexe",true,"Rapidité"]];
+const JEUX=[["Mon Correspondant",true,"Déduction et social"],["L’Œil de Lynx",true,"Observation"],["Son Mystère",true,"Écoute"],["L’Espion",true,"Déduction et bluff"],["Le Trait impossible",true,"Logique et tracé"],["Anneaux enchevêtrés",true,"Puzzle"],["Le Grand Défi des devinettes",true,"Quiz"],["Réflexe",true,"Rapidité"],["Le Défi des formes",true,"Puzzle spatial"]];
 const $=s=>document.querySelector(s);let db=null,uid=null,parties=[],courante=null;
 const ACTIFS=(()=>{try{return JSON.parse(localStorage.getItem("arena-jeux-actifs"))||{}}catch(e){return{}}})();
 const JEUX_PERSO=(()=>{try{return JSON.parse(localStorage.getItem("arena-jeux-perso"))||[]}catch(e){return[]}})();
@@ -781,7 +781,7 @@ function jouer(n,reprise){clearInterval(tic);const L=NIV[n],V=disposer(n);if(!re
  dessin();tic=setInterval(()=>{if(Z.hidden||document.hidden)return;C.t--;chrono.textContent="⏱ "+C.t+" s";if(C.t<=0)return terminer(false);if(C.t%5===0)sauver()},1000);
  addEventListener("pagehide",sauver,{once:true})}
 el("button","Voir Le Défi des formes",li,async()=>{for(const s of document.querySelectorAll("section"))s.hidden=s!==Z;scrollTo(0,0);Z.replaceChildren();el("p","Chargement…");await(pret=pret||charger());menu()});
-window.FORMES={NIV,disposer,verifier,forme,etat:()=>D};
+window.FORMES={NIV,disposer,verifier,forme,permis,placees,partiel,taille,etat:()=>D};
 })();
 </script>
 <script src="vendor/qrcode.js"></script>
@@ -1120,6 +1120,76 @@ function zoneManche(sel,p,mode){
       }
     }
   }
+
+  if(mc.type==="formes"&&window.FORMES){
+    const F=window.FORMES,fig=mc.figure,L=F.NIV[fig.n];
+    const deja=mc.ontRepondu.includes(moiParticipant);
+    const ps=JSON.parse(JSON.stringify(fig.ps0));
+    let sel=0,ordre=ps.map((_,i)=>i),fini=mc.close||deja||mode!=="participant";
+    const COL=["#fbe8c4","#f6c667","#ffd9a8","#e9f0b8","#ffc2b4","#cfe8e0","#e4d3f5"];
+    const NS="http://www.w3.org/2000/svg",svg=document.createElementNS(NS,"svg");
+    svg.setAttribute("viewBox",`-.2 -.2 ${fig.W+.4} ${fig.H+.4}`);
+    svg.style.cssText="display:block;width:100%;max-width:560px;max-height:70vh;margin:auto;touch-action:none;background:repeating-linear-gradient(177deg,#e8813a 0 14px,#dd722f 14px 19px,#ee8c45 19px 33px);border-radius:12px";
+    const tri=(x,y,k)=>{const c=[[x,y],[x+1,y],[x+1,y+1],[x,y+1]];return[c[k],c[(k+1)%4],[x+.5,y+.5]]};
+    const chemin=(u,x,y)=>u.map(a=>"M"+tri(a[0]+x,a[1]+y,a[2]).join("L")+"Z").join("");
+    const bord=(u,x,y)=>{const E=new Map;for(const a of u){const t=tri(a[0]+x,a[1]+y,a[2]);
+      for(let i=0;i<3;i++){const c=[t[i],t[(i+1)%3]].map(String).sort().join(" ");
+        E.has(c)?E.delete(c):E.set(c,"M"+t[i]+"L"+t[(i+1)%3])}}return[...E.values()].join("")};
+    const trait=(d,f,st,w)=>{const e=document.createElementNS(NS,"path");
+      for(const[k,v]of Object.entries({d,fill:f,stroke:st,"stroke-width":w,"stroke-linecap":"round"}))e.setAttribute(k,v);
+      svg.append(e);return e};
+    const dessin=()=>{svg.replaceChildren();
+      trait(bord(fig.cible,fig.ox,fig.oy),"none","#fbe8c4",.36);
+      trait(chemin(fig.cible,fig.ox,fig.oy),"#6e0f0c","#6e0f0c",.03);
+      for(const i of ordre){const q=ps[i],u=F.forme(L.pieces[i],q);
+        const a=trait(chemin(u,q.x,q.y),COL[i%COL.length],COL[i%COL.length],.03);
+        const b=trait(bord(u,q.x,q.y),"none",i===sel&&!fini?"#1746d1":"#8a5a2b",i===sel&&!fini?.14:.07);
+        a.dataset.i=b.dataset.i=i}};
+    z.append(svg);dessin();
+    if(mode==="participant"&&!fini){
+      const cd=document.createElement("p");cd.className="compte-rebours";
+      cd.dataset.fin=mc.debut+60000;cd.style.cssText="font-size:1.6rem;font-weight:800;text-align:center";
+      z.append(cd);
+      const envoyer=async valide=>{
+        if(fini)return;fini=true;clearTimeout(minuteurFormes);
+        await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({participant:moiParticipant,valeur:JSON.stringify({valide,ps})})});
+        info.textContent=valide?"Validation envoyée !":"⏰ Temps écoulé sans validation : 0 point.";
+        dessin()};
+      const minuteurFormes=setTimeout(()=>envoyer(false),
+        Math.max(0,mc.debut+60000-Date.now()));
+      const borner=q=>{const[w,h]=F.taille(F.forme(L.pieces[ps.indexOf(q)],q));
+        q.x=Math.max(0,Math.min(fig.W-w,q.x));q.y=Math.max(0,Math.min(fig.H-h,q.y))};
+      const changer=f=>{if(fini)return;const q=ps[sel],av={...q};f(q);borner(q);
+        if(!F.permis(fig.n,ps,sel)){Object.assign(q,av);info.textContent="Cette pièce ne rentre pas à cet endroit."}
+        dessin()};
+      const barre=document.createElement("p");
+      const bT=document.createElement("button");bT.textContent="⟳ Tourner";
+      bT.onclick=()=>changer(q=>q.r=(q.r+1)%4);
+      const bR=document.createElement("button");bR.textContent="⇋ Retourner";
+      bR.onclick=()=>changer(q=>{q.m^=1;q.r=(4-q.r)%4});
+      const bV=document.createElement("button");bV.textContent="Valider";
+      bV.onclick=()=>envoyer(true);
+      barre.append(bT,bR,bV);z.append(barre);
+      let drag=null;const pt=e=>new DOMPoint(e.clientX,e.clientY)
+        .matrixTransform(svg.getScreenCTM().inverse());
+      svg.onpointerdown=e=>{const i=e.target.dataset.i;if(fini||i==null||drag)return;
+        sel=+i;ordre=[...ordre.filter(j=>j!==sel),sel];
+        const q=pt(e),piece=ps[sel];
+        drag={id:e.pointerId,dx:q.x-piece.x,dy:q.y-piece.y,av:{x:piece.x,y:piece.y}};
+        svg.setPointerCapture(e.pointerId);dessin()};
+      svg.onpointermove=e=>{if(!drag||fini||e.pointerId!==drag.id)return;
+        const q=pt(e),piece=ps[sel];piece.x=q.x-drag.dx;piece.y=q.y-drag.dy;
+        borner(piece);dessin()};
+      svg.onpointerup=svg.onpointercancel=e=>{if(!drag||e.pointerId!==drag.id)return;
+        const av=drag.av;drag=null;const piece=ps[sel];
+        piece.x=Math.round(piece.x);piece.y=Math.round(piece.y);borner(piece);
+        if(!F.permis(fig.n,ps,sel)){Object.assign(piece,av);
+          info.textContent="Cette pièce ne rentre pas à cet endroit."}
+        dessin()};
+    }else if(mode==="participant"&&deja&&!mc.close)
+      info.textContent="Réponse envoyée ! En attente des autres…";
+  }
   if(mc.close&&mc.resultats&&mc.resultats.length){
     const ul=document.createElement("ul");
     mc.resultats.forEach(r=>{const li=document.createElement("li");
@@ -1135,6 +1205,14 @@ if(btnLancer)btnLancer.onclick=async()=>{
   if(partieAnim.jeu==="Réflexe")corps={type:"reflexe"};
   else if(partieAnim.jeu==="L’Espion")corps={type:"espion"};
   else if(partieAnim.jeu==="L’Œil de Lynx")corps={type:"lynx"};
+  else if(partieAnim.jeu==="Le Défi des formes"){
+    const niv={"Facile":0,"Intermédiaire":1,"Expert":2}[partieAnim.niveau]||0;
+    const figs=window.FORMES.NIV.map((f,i)=>[f,i]).filter(([f])=>f.diff===niv);
+    const [f,n]=figs[Math.random()*figs.length|0];
+    const V=window.FORMES.disposer(n);
+    corps={type:"formes",figure:{n,nom:f.nom,diff:f.diff,pieces:f.pieces,cible:f.cible,
+      W:V.W,H:V.H,ox:V.ox,oy:V.oy,ps0:V.ps}};
+  }
   else if(partieAnim.jeu==="Mon Correspondant")corps={type:"correspondant"};
   else if(partieAnim.jeu==="Anneaux enchevêtrés"){
     const niv={"Facile":0,"Intermédiaire":1,"Expert":2}[partieAnim.niveau]||0;

@@ -71,6 +71,9 @@ function vuePublique(p) {
       v.mancheEnCours.figure = mc.figure;
       if (mc.close) v.mancheEnCours.sol = mc.sol;
     }
+    if (mc.type === "formes") {
+      v.mancheEnCours.figure = mc.figure;
+    }
     if (mc.type === "correspondant") {
       v.mancheEnCours.phase = mc.phase;
       v.mancheEnCours.tour = mc.tour;
@@ -247,6 +250,35 @@ function corrAvancer(p, mc) {
   mc.debut = Date.now();
 }
 
+
+// --- Le Défi des formes : vérification géométrique côté serveur ---
+const fTaille = u => [Math.max(...u.map(a => a[0])) + 1, Math.max(...u.map(a => a[1])) + 1];
+const fNorm = u => { const x = Math.min(...u.map(a => a[0])), y = Math.min(...u.map(a => a[1]));
+  return u.map(a => [a[0] - x, a[1] - y, a[2]]); };
+const fTourne = u => { const h = fTaille(u)[1]; return fNorm(u.map(([x, y, k]) => [h - 1 - y, x, (k + 1) % 4])); };
+const fMiroir = u => { const w = fTaille(u)[0]; return fNorm(u.map(([x, y, k]) => [w - 1 - x, y, [0, 3, 2, 1][k]])); };
+const fForme = (piece, e) => { let u = piece.base; if (e.m) u = fMiroir(u);
+  for (let i = 0; i < e.r; i++) u = fTourne(u); return u; };
+function formesScore(fig, ps, restant) {
+  const cle = (x, y, k) => x + "," + y + "," + k;
+  const but = new Set(fig.cible.map(([x, y, k]) => cle(x + fig.ox, y + fig.oy, k)));
+  const cases = i => { const u = fForme(fig.pieces[i], ps[i])
+      .map(([x, y, k]) => cle(x + ps[i].x, y + ps[i].y, k));
+    return { u, dedans: u.filter(c => but.has(c)).length }; };
+  const permis = i => { const a = cases(i); if (!a.dedans) return true;
+    if (a.dedans < a.u.length) return false;
+    const S = new Set(a.u);
+    return ps.every((q, j) => j === i || !cases(j).u.some(c => S.has(c))); };
+  const placees = ps.filter((q, i) => { const a = cases(i);
+    return a.dedans === a.u.length && permis(i); }).length;
+  const pris = new Set(); let dehors = 0, chev = 0;
+  ps.forEach((q, i) => { for (const c of cases(i).u) {
+    if (!but.has(c)) dehors++; else if (pris.has(c)) chev++; else pris.add(c); } });
+  const complet = !dehors && !chev && pris.size === but.size;
+  return complet ? 100 * (fig.diff + 1) + 2 * Math.max(0, Math.round(restant))
+                 : placees * (5 * placees + 15) / 2;
+}
+
 function cloreManche(p) {
   const mc = p.mancheEnCours;
   if (!mc || mc.close) return;
@@ -350,7 +382,17 @@ async function api(req, res, url) {
   if (sous === "/manche" && req.method === "POST") {
     const b = await corps(req);
     cloreManche(p);
-    if (b.type === "correspondant") {
+    if (b.type === "formes") {
+      const f = b.figure;
+      if (!f || !Array.isArray(f.pieces) || !Array.isArray(f.cible) || !Array.isArray(f.ps0))
+        return json(res, 400, { erreur: "Figure invalide." });
+      p.mancheEnCours = {
+        type: "formes", figure: f,
+        question: "🔷 Le Défi des formes — " + (f.nom || "Figure") +
+          " : assemblez les pièces dans la silhouette en 60 secondes, puis touchez Valider. Sans validation, 0 point !",
+        duree: 60, debut: Date.now(), reponses: {}, close: false,
+      };
+    } else if (b.type === "correspondant") {
       if (p.participants.length < 5)
         return json(res, 409, { erreur: "Mon Correspondant demande au moins 5 participants." });
       const codes = melange([...Array(80).keys()]);
@@ -510,6 +552,19 @@ async function api(req, res, url) {
     const ecoule = (Date.now() - mc.debut) / 1000;
     if (ecoule > mc.duree + 2) return json(res, 409, { erreur: "Temps écoulé." });
     let gains = 0;
+    if (mc.type === "formes") {
+      let d = {};
+      try { d = JSON.parse(b.valeur); } catch { d = {}; }
+      const ps = Array.isArray(d.ps) ? d.ps : [];
+      const valide = d.valide && ps.length === mc.figure.pieces.length &&
+        ps.every(q => [q.x, q.y, q.r].every(Number.isFinite));
+      gains = valide ? formesScore(mc.figure, ps, mc.duree - ecoule) : 0;
+      mc.reponses[part.id] = { valeur: valide ? "valide" : "temps", gains,
+        ecoule: Math.round(ecoule * 10) / 10 };
+      if (p.participants.length && Object.keys(mc.reponses).length >= p.participants.length) cloreManche(p);
+      sauvegarder(); diffuser(p.code);
+      return json(res, 200, { recue: true, close: mc.close });
+    }
     if (mc.type === "anneaux") {
       let d = {};
       try { d = JSON.parse(b.valeur); } catch { d = { fini: b.valeur === "fini" }; }
