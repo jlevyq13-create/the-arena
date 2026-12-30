@@ -969,6 +969,43 @@ function zoneManche(sel,p,mode){
       }
     }
   }
+
+  if(mc.type==="lynx"){
+    const deja=mc.ontRepondu.includes(moiParticipant);
+    const choisis=new Set();
+    (mc.grilles||[]).forEach((g,gi)=>{
+      const grille=document.createElement("div");
+      grille.style.cssText="display:grid;gap:4px;margin:10px 0;grid-template-columns:repeat("+mc.colonnes+",1fr)";
+      g.forEach((x,i)=>{
+        const b=document.createElement("button");b.textContent=x;
+        b.style.cssText="margin:0;padding:0;min-height:44px;font-size:1.4rem;background:#171e49";
+        if(mc.close&&mc.sol&&mc.sol.includes(String(i))&&(mc.epreuve!==0||gi===1))b.style.background="#f4c65d";
+        const touchable=mode==="participant"&&!mc.close&&!deja&&mc.phase==="jeu"&&(mc.epreuve===2||(mc.epreuve===0&&gi===1));
+        if(touchable)b.onclick=()=>{choisis.has(i)?choisis.delete(i):choisis.add(i);
+          b.style.background=choisis.has(i)?"#8b6cff":"#171e49"};
+        else b.disabled=true;
+        grille.append(b)});
+      z.append(grille)});
+    if(mode==="participant"&&!mc.close&&mc.phase==="voir")
+      info.textContent="Mémorisez l’image… l’animateur lancera la question.";
+    if(mode==="participant"&&!mc.close&&!deja&&mc.phase==="jeu"&&mc.epreuve!==1){
+      const b=document.createElement("button");b.textContent="Valider";
+      b.onclick=async()=>{if(!choisis.size){info.textContent="Touchez d’abord votre réponse.";return}
+        await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({participant:moiParticipant,valeur:[...choisis].join(",")})});
+        b.disabled=true;info.textContent="Réponse envoyée !"};
+      z.append(b);
+    }
+    if(mode==="participant"&&deja&&!mc.close)info.textContent="Réponse envoyée ! En attente des autres…";
+    if(mc.epreuve===1&&mc.phase==="jeu"&&mc.options){
+      mc.options.forEach(o=>{const b=document.createElement("button");b.textContent=o;
+        if(mc.close&&mc.sol&&mc.sol[0]===o)b.style.outline="4px solid #2ecc71";
+        if(mode==="participant"&&!mc.close&&!deja)b.onclick=async()=>{
+          await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({participant:moiParticipant,valeur:o})});
+          z.querySelectorAll("button").forEach(x=>x.disabled=true);info.textContent="Réponse envoyée !"};
+        else b.disabled=true;
+        z.append(b)});
+    }
+  }
   if(mc.close&&mc.resultats&&mc.resultats.length){
     const ul=document.createElement("ul");
     mc.resultats.forEach(r=>{const li=document.createElement("li");
@@ -983,6 +1020,7 @@ if(btnLancer)btnLancer.onclick=async()=>{
   let corps=null;
   if(partieAnim.jeu==="Réflexe")corps={type:"reflexe"};
   else if(partieAnim.jeu==="L’Espion")corps={type:"espion"};
+  else if(partieAnim.jeu==="L’Œil de Lynx")corps={type:"lynx"};
   else if(partieAnim.jeu==="Le Grand Défi des devinettes"&&window.DEVINE){
     const niv={"Facile":0,"Intermédiaire":1,"Expert":2}[partieAnim.niveau];
     const banque=window.DEVINE.BASE.filter(x=>x.n===niv);

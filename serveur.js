@@ -48,6 +48,17 @@ function vuePublique(p) {
       reponsesRecues: Object.keys(mc.type === "espion" ? mc.saisies : mc.reponses).length,
       ontRepondu: Object.keys(mc.type === "espion" ? mc.saisies : mc.reponses),
     };
+    if (mc.type === "lynx") {
+      v.mancheEnCours.epreuve = mc.epreuve;
+      v.mancheEnCours.phase = mc.phase;
+      v.mancheEnCours.colonnes = mc.colonnes;
+      v.mancheEnCours.grilles = mc.epreuve === 1 && mc.phase === "jeu" ? [] : mc.grilles;
+      if (mc.epreuve === 1 && mc.phase === "jeu") {
+        v.mancheEnCours.question = "👁️ L’Œil de Lynx — Mémoire : " + mc.qMemoire;
+        v.mancheEnCours.options = mc.options;
+      }
+      if (mc.close) v.mancheEnCours.sol = mc.sol;
+    }
     if (mc.type === "espion") {
       const nom = id => (p.participants.find(x => x.id === id) || {}).prenom || "?";
       v.mancheEnCours.phase = mc.phase;
@@ -118,10 +129,49 @@ function avancerEspion(p) {
     finirEspion(p, mc.pris, net(mc.saisies[mc.pris] || "") === net(mc.mot));
   }
 }
+const LYNX_F = "🍎 🍌 🍇 🚗 ⚽ 📘 🎩 🐶 🐱 🌻 🔑 🎈".split(" ");
+const LYNX_NIV = [{ c: 5, l: 5, d: 5, o: 9, vue: 7 }, { c: 6, l: 6, d: 7, o: 14, vue: 6 }, { c: 6, l: 7, d: 10, o: 20, vue: 4 }];
+const LYNX_INTRUS = [[["😀","😃"],["🕐","🕑"],["🌕","🌖"]],[["😃","😄"],["🕒","🕞"],["😐","😑"]],[["😄","😁"],["🕙","🕥"],["🌗","🌘"]]];
+const melange = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+function genererLynx(p) {
+  const niv = { "Facile": 0, "Intermédiaire": 1, "Expert": 2 }[p.niveau] || 0;
+  const N = LYNX_NIV[niv];
+  const epreuve = (p.manche) % 3; // 0 Différences, 1 Mémoire, 2 Intrus (rotation)
+  const base = { type: "lynx", epreuve, duree: 60, debut: Date.now(), reponses: {}, close: false, ordre: [] };
+  if (epreuve === 0) {
+    const g = Array.from({ length: N.c * N.l }, () => LYNX_F[crypto.randomInt(LYNX_F.length)]);
+    const h = [...g];
+    const sol = melange([...g.keys()]).slice(0, N.d);
+    for (const i of sol) h[i] = melange(LYNX_F.filter(x => x !== g[i]))[0];
+    return { ...base, question: "👁️ L’Œil de Lynx — Différences : touchez les " + N.d + " différences sur la 2e image",
+      colonnes: N.c, grilles: [g, h], sol: sol.map(String), phase: "jeu" };
+  }
+  if (epreuve === 1) {
+    const g = Array(25).fill("▫️");
+    const pos = melange([...g.keys()]).slice(0, N.o);
+    if (!pos.includes(4)) pos[0] = 4;
+    for (const i of pos) g[i] = LYNX_F[crypto.randomInt(6)];
+    const x = g[pos[crypto.randomInt(pos.length)]];
+    const q = Math.random() < .5
+      ? ["Combien de " + x + " ?", g.filter(y => y === x).length]
+      : ["Quel objet était en haut à droite ?", g[4]];
+    const options = typeof q[1] === "number"
+      ? melange([q[1], q[1] + 1, q[1] + 2, q[1] - 1 || q[1] + 3]).map(String)
+      : melange([q[1], ...melange(LYNX_F.slice(0, 6).filter(y => y !== q[1])).slice(0, 3)]);
+    return { ...base, question: "👁️ L’Œil de Lynx — Mémoire : mémorisez l’image !",
+      colonnes: 5, grilles: [g], qMemoire: q[0], options, sol: [String(q[1])], phase: "voir", vue: N.vue };
+  }
+  const [a, b] = LYNX_INTRUS[niv][crypto.randomInt(3)];
+  const n = N.c * N.c, i = crypto.randomInt(n);
+  const g = Array(n).fill(a); g[i] = b;
+  return { ...base, question: "👁️ L’Œil de Lynx — Intrus : touchez l’intrus",
+    colonnes: N.c, grilles: [g], sol: [String(i)], phase: "jeu" };
+}
 function cloreManche(p) {
   const mc = p.mancheEnCours;
   if (!mc || mc.close) return;
   if (mc.type === "espion") { avancerEspion(p); return; }
+  if (mc.type === "lynx" && mc.phase === "voir") { mc.phase = "jeu"; mc.debut = Date.now(); return; }
   mc.close = true;
   for (const [id, r] of Object.entries(mc.reponses)) {
     const part = p.participants.find(x => x.id === id);
@@ -203,7 +253,9 @@ async function api(req, res, url) {
   if (sous === "/manche" && req.method === "POST") {
     const b = await corps(req);
     cloreManche(p);
-    if (b.type === "espion") {
+    if (b.type === "lynx") {
+      p.mancheEnCours = genererLynx(p);
+    } else if (b.type === "espion") {
       if (p.participants.length < 3) return json(res, 409, { erreur: "L’Espion demande au moins 3 participants connectés." });
       const cats = Object.keys(ESPION_CATS).filter(c => p.niveau === "Expert" ? c === "Difficiles" : c !== "Difficiles");
       const categorie = cats[crypto.randomInt(cats.length)];
@@ -270,6 +322,20 @@ async function api(req, res, url) {
     const ecoule = (Date.now() - mc.debut) / 1000;
     if (ecoule > mc.duree + 2) return json(res, 409, { erreur: "Temps écoulé." });
     let gains = 0;
+    if (mc.type === "lynx") {
+      if (mc.phase === "voir") return json(res, 409, { erreur: "Mémorisez d’abord l’image." });
+      const choix = [...new Set(String(b.valeur).split(",").filter(x => x !== ""))];
+      const ok = choix.filter(x => mc.sol.includes(x)).length;
+      mc.ordre.push(part.id);
+      if (mc.epreuve === 0) {
+        const rang = mc.ordre.filter(id => mc.reponses[id] && mc.reponses[id].complet).length;
+        gains = ok * 20 + (ok === mc.sol.length ? Math.max(0, 20 - 2 * rang) : 0);
+      } else gains = ok === mc.sol.length && choix.length === mc.sol.length ? 100 : 0;
+      mc.reponses[part.id] = { valeur: b.valeur, gains, complet: ok === mc.sol.length };
+      if (p.participants.length && Object.keys(mc.reponses).length >= p.participants.length) cloreManche(p);
+      sauvegarder(); diffuser(p.code);
+      return json(res, 200, { recue: true, close: mc.close });
+    }
     if (mc.type === "choix") {
       if (parseInt(b.valeur) === mc.bonne)
         gains = 100 + Math.round(50 * Math.max(0, 1 - ecoule / mc.duree));
