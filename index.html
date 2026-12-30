@@ -32,23 +32,23 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 </div>
 <button id="modetest" class="sec">MODE TEST (administrateur)</button>
 <button id="rep">Tester le jeu maintenant, sans inscrits</button>
-<button class="sec" data-vue="creer">Créer une partie Mon Correspondant</button><h2>Catalogue des jeux, par catégorie</h2><p>Chaque jeu est jouable dès maintenant en mode test, avec des joueurs simulés.</p><ul id="jeux"></ul>
+<button class="sec" data-vue="creer">Répétition Mon Correspondant (joueurs simulés)</button><h2>Catalogue des jeux, par catégorie</h2><p>Chaque jeu est jouable dès maintenant en mode test, avec des joueurs simulés.</p><ul id="jeux"></ul>
 <div id="bloc" hidden><h2>Mes parties</h2><div id="parties"></div></div>
 </section>
 <section id="creer" hidden>
 <button class="sec" data-vue="accueil">Retour à l’accueil</button>
-<h2>Nouvelle partie : Mon Correspondant</h2>
+<h2>Répétition : Mon Correspondant</h2><p>⚠️ Ceci est une répétition avec joueurs simulés, sur cet appareil seulement. Pour une vraie partie avec de vrais téléphones, passez par l’espace Animateur.</p>
 <form id="form" novalidate><label for="nom">Nom de la soirée</label><input id="nom" maxlength="40" placeholder="Fête du samedi">
-<p>Les participants s’inscrivent avec le code : le total suit les inscriptions (10 à 50 pour démarrer).</p>
+<p>Le code ci-dessous sert seulement à retrouver cette répétition sur cet appareil.</p>
 <button id="ok">Créer la partie</button></form><p id="err" role="alert"></p>
 </section>
 <section id="salle" hidden>
 <button class="sec" data-vue="accueil">Retour à l’accueil</button>
 <h2 id="titre"></h2><p>Code de la partie</p><div class="code" id="code"></div>
-<div id="qr" style="text-align:center;margin:12px auto"></div><p id="qr-lien" style="text-align:center;word-break:break-all"></p><p id="info"></p><p id="etat" role="status"></p>
+<p id="info"></p><p id="etat" role="status"></p>
 <button id="retry" hidden>Réessayer la sauvegarde</button>
 <button id="essai">Tester sans inscrits (joueurs simulés)</button>
-<p>La connexion des participants n’est pas encore construite : ce code ne permet pas encore de rejoindre la partie.</p>
+<p>⚠️ Répétition seulement : ce code ne connecte aucun téléphone. Pour une vraie partie, créez-la dans l’espace Animateur, qui donne le vrai code et le QR code.</p><button onclick="window.ARENA_ESPACE&&window.ARENA_ESPACE('espace-animateur')">Aller à l’espace Animateur</button>
 </section><section id="jeu" hidden><button class="sec" id="quit">Quitter la répétition</button><div id="scene"></div></section><section id="test" hidden><button class="sec" id="sortir">Quitter le mode test</button><div id="sim"></div></section><section id="devi" hidden></section><section id="espace-admin" hidden>
 <button class="sec" data-espace="accueil">Retour à l’accueil</button>
 <h2>🛠️ Espace administrateur</h2>
@@ -126,7 +126,7 @@ for(const[n,on0,cat]of JEUX){const on=on0&&ACTIFS[n]!==false;const li=document.c
 function vue(v){for(const s of document.querySelectorAll("section"))s.hidden=s.id!==v;scrollTo(0,0)}
 document.querySelectorAll("[data-vue]").forEach(b=>b.onclick=()=>vue(b.dataset.vue));
 function liste(){$("#bloc").hidden=!parties.length;$("#parties").replaceChildren(...parties.sort((a,b)=>b.cree-a.cree).map(p=>{const b=document.createElement("button");b.className="sec";b.textContent=p.nom+" : "+p.code;b.onclick=()=>ouvrir(p);return b}))}
-function ouvrir(p){courante=p;$("#titre").textContent=p.nom;$("#code").textContent=p.code;if(window.ARENA_QR)window.ARENA_QR(p.code);$("#info").textContent="0 inscrit (10 au minimum pour démarrer)";$("#etat").textContent=p.ok?"Sauvegardée et relue avec succès.":"";$("#retry").hidden=!!p.ok;vue("salle")}
+function ouvrir(p){courante=p;$("#titre").textContent=p.nom;$("#code").textContent=p.code;$("#info").textContent="0 inscrit (10 au minimum pour démarrer)";$("#etat").textContent=p.ok?"Sauvegardée et relue avec succès.":"";$("#retry").hidden=!!p.ok;vue("salle")}
 const pret=(async()=>{try{const c=window.claude;if(!c)return;const u=await c.use("user");db=await c.use("db");if(!db||!u){db=null;return}uid=await u.id();const q=await db.collection("data/users/"+uid).get();for(const d of q.docs){const x=d.data();if(x.code&&!parties.some(p=>p.code===x.code))parties.push({...x,ok:true})}liste()}catch(e){console.error(e)}})();
 async function sauver(p){const dire=t=>{if(courante===p)$("#etat").textContent=t};$("#retry").hidden=true;dire("Sauvegarde en cours…");await pret;
 if(db)for(let i=0;i<3;i++){try{const ref=db.doc("data/users/"+uid+"/"+p.code);const{ok,...data}=p;await ref.set(data);const r=await ref.get();if(r.exists){p.ok=true;dire("Sauvegardée et relue avec succès.");return}}catch(e){console.error(e)}await new Promise(f=>setTimeout(f,800*(i+1)))}
