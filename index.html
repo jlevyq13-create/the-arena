@@ -880,6 +880,9 @@ if(formAnim)formAnim.onsubmit=async e=>{e.preventDefault();
 .forEach(([sel,action])=>{const b=document.querySelector(sel);if(b)b.onclick=()=>{if(codeAnim)
   fetch("/api/parties/"+codeAnim+"/controle",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action})})}});
 
+setInterval(()=>{document.querySelectorAll(".compte-rebours").forEach(el=>{
+  const reste=Math.max(0,Math.ceil(((+el.dataset.fin||0)-Date.now())/1000));
+  el.textContent="⏱ "+reste+" s"})},200);
 // --- Manches en direct : le serveur garde le secret et calcule les scores ---
 let partieAnim=null,moiParticipant=null,codeParticipant=null,mancheVue=null;
 function zoneManche(sel,p,mode){
@@ -986,8 +989,12 @@ function zoneManche(sel,p,mode){
         else b.disabled=true;
         grille.append(b)});
       z.append(grille)});
-    if(mode==="participant"&&!mc.close&&mc.phase==="voir")
-      info.textContent="Mémorisez l’image… l’animateur lancera la question.";
+    if(!mc.close&&mc.phase==="voir"){
+      const cd=document.createElement("p");cd.className="compte-rebours";cd.dataset.fin=mc.finVoir||"";
+      cd.style.cssText="font-size:2rem;font-weight:800;text-align:center";
+      z.append(cd);
+      info.textContent="Mémorisez l’image… elle disparaît automatiquement dans "+(mc.vueSecondes||"")+" secondes.";
+    }
     if(mode==="participant"&&!mc.close&&!deja&&mc.phase==="jeu"&&mc.epreuve!==1){
       const b=document.createElement("button");b.textContent="Valider";
       b.onclick=async()=>{if(!choisis.size){info.textContent="Touchez d’abord votre réponse.";return}

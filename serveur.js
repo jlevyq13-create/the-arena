@@ -53,6 +53,7 @@ function vuePublique(p) {
       v.mancheEnCours.phase = mc.phase;
       v.mancheEnCours.colonnes = mc.colonnes;
       v.mancheEnCours.grilles = mc.epreuve === 1 && mc.phase === "jeu" ? [] : mc.grilles;
+      if (mc.phase === "voir") { v.mancheEnCours.vueSecondes = mc.vue; v.mancheEnCours.finVoir = mc.debut + mc.vue * 1000; }
       if (mc.epreuve === 1 && mc.phase === "jeu") {
         v.mancheEnCours.question = "👁️ L’Œil de Lynx — Mémoire : " + mc.qMemoire;
         v.mancheEnCours.options = mc.options;
@@ -285,6 +286,17 @@ async function api(req, res, url) {
         debut: Date.now(), reponses: {}, close: false,
       };
     } else return json(res, 400, { erreur: "Manche invalide" });
+    // Épreuve Mémoire : l'image s'arrête automatiquement après le temps
+    // de mémorisation du niveau (Facile 7 s, Intermédiaire 6 s, Expert 4 s).
+    if (p.mancheEnCours.type === "lynx" && p.mancheEnCours.phase === "voir") {
+      const mc = p.mancheEnCours;
+      setTimeout(() => {
+        if (p.mancheEnCours === mc && mc.phase === "voir" && !mc.close) {
+          mc.phase = "jeu"; mc.debut = Date.now();
+          sauvegarder(); diffuser(p.code);
+        }
+      }, mc.vue * 1000);
+    }
     p.manche = Math.min(p.manches, p.manche + 1) || 1;
     if (p.manche === 0) p.manche = 1;
     p.etat = "en-cours";
