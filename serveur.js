@@ -34,11 +34,39 @@ function sauvegarder() {
   } catch (e) { console.error("Sauvegarde impossible :", e.message); }
 }
 function vuePublique(p) {
-  return {
+  const v = {
     code: p.code, jeu: p.jeu, niveau: p.niveau, manches: p.manches,
     etat: p.etat, manche: p.manche, creeeLe: p.creeeLe,
     participants: p.participants.map(x => ({ id: x.id, prenom: x.prenom, points: x.points })),
   };
+  if (p.mancheEnCours) {
+    const mc = p.mancheEnCours;
+    v.mancheEnCours = {
+      type: mc.type, question: mc.question, options: mc.options || null,
+      cible: mc.cible != null ? mc.cible : null, vitesse: mc.vitesse || null,
+      duree: mc.duree, debut: mc.debut, close: !!mc.close,
+      reponsesRecues: Object.keys(mc.reponses).length,
+      ontRepondu: Object.keys(mc.reponses),
+    };
+    // La bonne réponse et les gains ne sont révélés qu'à la clôture.
+    if (mc.close) {
+      v.mancheEnCours.bonne = mc.bonne != null ? mc.bonne : null;
+      v.mancheEnCours.resultats = Object.entries(mc.reponses).map(([id, r]) => {
+        const part = p.participants.find(x => x.id === id);
+        return { id, prenom: part ? part.prenom : "?", valeur: r.valeur, gains: r.gains };
+      }).sort((a, b) => b.gains - a.gains);
+    }
+  }
+  return v;
+}
+function cloreManche(p) {
+  const mc = p.mancheEnCours;
+  if (!mc || mc.close) return;
+  mc.close = true;
+  for (const [id, r] of Object.entries(mc.reponses)) {
+    const part = p.participants.find(x => x.id === id);
+    if (part) part.points += r.gains;
+  }
 }
 function diffuser(code) {
   const p = parties[code]; if (!p) return;
@@ -97,15 +125,69 @@ async function api(req, res, url) {
 
   if (sous === "/controle" && req.method === "POST") {
     const b = await corps(req);
-    const transitions = { demarrer: "en-cours", pause: "pause", reprendre: "en-cours", terminer: "terminee", manche: null };
+    const transitions = { demarrer: "en-cours", pause: "pause", reprendre: "en-cours", terminer: "terminee", manche: null, clore: null };
     if (!(b.action in transitions)) return json(res, 400, { erreur: "Action inconnue" });
-    if (b.action === "manche") { p.manche = Math.min(p.manches, p.manche + 1); p.etat = "en-cours"; }
+    if (b.action === "clore") { cloreManche(p); }
+    else if (b.action === "manche") { cloreManche(p); p.mancheEnCours = null; p.manche = Math.min(p.manches, p.manche + 1); p.etat = "en-cours"; }
     else {
       p.etat = transitions[b.action];
       if (b.action === "demarrer" && p.manche === 0) p.manche = 1;
     }
     sauvegarder(); diffuser(p.code);
     return json(res, 200, vuePublique(p));
+  }
+
+  // Lancer une manche : l'animateur publie le défi, le serveur garde le
+  // secret (bonne réponse) et calcule les scores. Types : "choix"
+  // (question + options) et "reflexe" (arrêter la voiture sur la cible).
+  if (sous === "/manche" && req.method === "POST") {
+    const b = await corps(req);
+    cloreManche(p);
+    if (b.type === "reflexe") {
+      const vitesses = { "Facile": 8, "Intermédiaire": 12, "Expert": 18 }; // % de piste par seconde
+      p.mancheEnCours = {
+        type: "reflexe", question: "Arrêtez la voiture dans la zone d'arrêt !",
+        cible: Math.round(55 + Math.random() * 35),
+        vitesse: vitesses[p.niveau] || 8,
+        duree: 60, debut: Date.now(), reponses: {}, close: false,
+      };
+    } else if (b.type === "choix" && Array.isArray(b.options) && b.options.length >= 2 && b.bonne != null) {
+      p.mancheEnCours = {
+        type: "choix", question: String(b.question || "").slice(0, 300),
+        options: b.options.slice(0, 6).map(o => String(o).slice(0, 120)),
+        bonne: Math.max(0, Math.min(b.options.length - 1, parseInt(b.bonne) || 0)),
+        duree: Math.min(120, Math.max(5, parseInt(b.duree) || 20)),
+        debut: Date.now(), reponses: {}, close: false,
+      };
+    } else return json(res, 400, { erreur: "Manche invalide" });
+    p.manche = Math.min(p.manches, p.manche + 1) || 1;
+    if (p.manche === 0) p.manche = 1;
+    p.etat = "en-cours";
+    sauvegarder(); diffuser(p.code);
+    return json(res, 200, vuePublique(p));
+  }
+
+  if (sous === "/reponse" && req.method === "POST") {
+    const b = await corps(req);
+    const mc = p.mancheEnCours;
+    if (!mc || mc.close) return json(res, 409, { erreur: "Aucune manche en cours." });
+    const part = p.participants.find(x => x.id === b.participant);
+    if (!part) return json(res, 404, { erreur: "Participant introuvable." });
+    if (mc.reponses[part.id]) return json(res, 409, { erreur: "Réponse déjà envoyée." });
+    const ecoule = (Date.now() - mc.debut) / 1000;
+    if (ecoule > mc.duree + 2) return json(res, 409, { erreur: "Temps écoulé." });
+    let gains = 0;
+    if (mc.type === "choix") {
+      if (parseInt(b.valeur) === mc.bonne)
+        gains = 100 + Math.round(50 * Math.max(0, 1 - ecoule / mc.duree));
+    } else if (mc.type === "reflexe") {
+      const pos = Math.max(0, Math.min(100, parseFloat(b.valeur) || 0));
+      gains = Math.max(0, Math.round(1000 - Math.abs(pos - mc.cible) * 25));
+    }
+    mc.reponses[part.id] = { valeur: b.valeur, gains, ecoule: Math.round(ecoule * 10) / 10 };
+    if (p.participants.length && Object.keys(mc.reponses).length >= p.participants.length) cloreManche(p);
+    sauvegarder(); diffuser(p.code);
+    return json(res, 200, { recue: true, close: mc.close });
   }
 
   if (sous === "/retirer" && req.method === "POST") {

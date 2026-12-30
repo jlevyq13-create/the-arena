@@ -81,6 +81,9 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <h3>Participants connectés</h3><ul id="anim-joueurs"></ul>
 <div class="g"><button id="anim-demarrer">▶ Démarrer</button><button id="anim-pause" class="sec">⏸ Pause</button>
 <button id="anim-reprendre" class="sec">▶ Reprendre</button><button id="anim-manche" class="sec">Manche suivante</button></div>
+<div id="anim-manche-zone"></div>
+<button id="anim-lancer-manche">🎯 Lancer la manche</button>
+<button id="anim-clore" class="sec">Clore la manche et révéler</button>
 <button id="anim-terminer" class="sec">Terminer la partie</button>
 </div>
 <button class="sec" id="anim-test">Tester avec des joueurs simulés</button>
@@ -91,7 +94,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <form id="form-tv"><label for="tv-code">Code de la partie</label><input id="tv-code" inputmode="numeric" placeholder="Ex. : 123456"><button>Afficher la partie</button></form></div>
 <div id="tv-live" hidden><h3 id="tv-jeu"></h3><div class="code" id="tv-code-affiche"></div>
 <div id="tv-qr" style="text-align:center"></div><p id="tv-etat"></p>
-<h3>Participants</h3><ul id="tv-joueurs"></ul></div></div>
+<div id="tv-manche"></div><h3>Classement</h3><ul id="tv-joueurs"></ul></div></div>
 <button class="sec" data-espace="accueil">Retour à l’accueil</button>
 </section>
 <section id="espace-participant" hidden>
@@ -102,7 +105,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <label for="prenom">Votre prénom ou pseudonyme</label>
 <input id="prenom" maxlength="24" autocomplete="name" placeholder="Ex. : Léa">
 <button>Rejoindre la salle d’attente</button></form>
-<p id="etat-participant" role="status"></p><div id="participant-live" hidden><h3 id="participant-jeu"></h3><p id="participant-etat"></p><ul id="participant-joueurs"></ul></div>
+<p id="etat-participant" role="status"></p><div id="participant-live" hidden><h3 id="participant-jeu"></h3><p id="participant-etat"></p><div id="participant-manche"></div><ul id="participant-joueurs"></ul></div>
 </section></main>
 <script>
 // Hors de Claude : sauvegarde dans le navigateur de l'appareil
@@ -111,12 +114,12 @@ if(!window.claude)window.claude={use:async nom=>nom==="user"?{id:async()=>"local
  return{doc,get:async()=>({docs:Object.keys(localStorage).filter(k=>k.startsWith(pre)).map(k=>({id:k.slice(pre.length),data:()=>JSON.parse(localStorage.getItem(k))}))})}}}};
 </script>
 <script>
-const JEUX=[["Mon Correspondant",true,"Déduction et social"],["L’Œil de Lynx",true,"Observation"],["Son Mystère",true,"Écoute"],["L’Espion",true,"Déduction et bluff"],["Le Trait impossible",true,"Logique et tracé"],["Anneaux enchevêtrés",true,"Puzzle"],["Le Grand Défi des devinettes",true,"Quiz"],["Réflexe",false,"Rapidité"]];
+const JEUX=[["Mon Correspondant",true,"Déduction et social"],["L’Œil de Lynx",true,"Observation"],["Son Mystère",true,"Écoute"],["L’Espion",true,"Déduction et bluff"],["Le Trait impossible",true,"Logique et tracé"],["Anneaux enchevêtrés",true,"Puzzle"],["Le Grand Défi des devinettes",true,"Quiz"],["Réflexe",true,"Rapidité"]];
 const $=s=>document.querySelector(s);let db=null,uid=null,parties=[],courante=null;
 const ACTIFS=(()=>{try{return JSON.parse(localStorage.getItem("arena-jeux-actifs"))||{}}catch(e){return{}}})();
 const JEUX_PERSO=(()=>{try{return JSON.parse(localStorage.getItem("arena-jeux-perso"))||[]}catch(e){return[]}})();
 for(const j of JEUX_PERSO)if(!JEUX.some(x=>x[0]===j.nom))JEUX.push([j.nom,false,j.cat||"Nouveau"]);
-for(const[n,on0,cat]of JEUX){const on=on0&&ACTIFS[n]!==false;const li=document.createElement("li");li.textContent=n+" — "+cat+(on0&&!on?" (désactivé)":"");if(on)li.className="on";const s=document.createElement("span");s.textContent=on?"En test":"Bientôt";li.append(s);const b=document.createElement("button");b.textContent=on?"Voir "+n:"Pas encore construit";b.disabled=!on;const k=JEUX.findIndex(j=>j[0]===n);b.onclick=()=>window.lancer(k);li.append(b);if(k===1){b.remove();["Différences","Mémoire","Intrus"].forEach((t,ep)=>{const c=document.createElement("button");c.textContent="Épreuve "+(ep+1)+" : "+t;c.onclick=()=>window.lancer(1,ep);li.append(c)})}if(k===6){const c=document.createElement("button");c.textContent="Gérer les devinettes";c.onclick=()=>window.DEVINE.admin();li.append(c)}$("#jeux").append(li)}
+for(const[n,on0,cat]of JEUX){const on=on0&&ACTIFS[n]!==false;const li=document.createElement("li");li.textContent=n+" — "+cat+(on0&&!on?" (désactivé)":"");if(on)li.className="on";const s=document.createElement("span");s.textContent=on?"En test":"Bientôt";li.append(s);const b=document.createElement("button");b.textContent=on?"Voir "+n:"Pas encore construit";b.disabled=!on;const k=JEUX.findIndex(j=>j[0]===n);b.onclick=()=>n==="Réflexe"?window.ARENA_ESPACE&&window.ARENA_ESPACE("espace-animateur"):window.lancer(k);li.append(b);if(k===1){b.remove();["Différences","Mémoire","Intrus"].forEach((t,ep)=>{const c=document.createElement("button");c.textContent="Épreuve "+(ep+1)+" : "+t;c.onclick=()=>window.lancer(1,ep);li.append(c)})}if(k===6){const c=document.createElement("button");c.textContent="Gérer les devinettes";c.onclick=()=>window.DEVINE.admin();li.append(c)}$("#jeux").append(li)}
 function vue(v){for(const s of document.querySelectorAll("section"))s.hidden=s.id!==v;scrollTo(0,0)}
 document.querySelectorAll("[data-vue]").forEach(b=>b.onclick=()=>vue(b.dataset.vue));
 function liste(){$("#bloc").hidden=!parties.length;$("#parties").replaceChildren(...parties.sort((a,b)=>b.cree-a.cree).map(p=>{const b=document.createElement("button");b.className="sec";b.textContent=p.nom+" : "+p.code;b.onclick=()=>ouvrir(p);return b}))}
@@ -845,7 +848,7 @@ const ETATS={"attente":"En attente des participants","en-cours":"Partie en cours
 function remplirJoueurs(sel,partie,retirer){
   const ul=document.querySelector(sel);if(!ul)return;ul.innerHTML="";
   if(!partie.participants.length){const li=document.createElement("li");li.textContent="Aucun participant pour l’instant";ul.append(li);return}
-  partie.participants.forEach(j=>{const li=document.createElement("li");
+  [...partie.participants].sort((a,b)=>b.points-a.points).forEach(j=>{const li=document.createElement("li");
     li.textContent=j.prenom+" — "+j.points+" pts";
     if(retirer){const b=document.createElement("button");b.className="sec";b.textContent="Retirer";
       b.onclick=()=>fetch("/api/parties/"+partie.code+"/retirer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({participant:j.id})});
@@ -866,16 +869,99 @@ if(formAnim)formAnim.onsubmit=async e=>{e.preventDefault();
     body:JSON.stringify({jeu:selJeu.value,niveau:document.querySelector("#anim-niveau").value,manches:document.querySelector("#anim-manches").value})});
   const partie=await r.json();codeAnim=partie.code;
   document.querySelector("#anim-partie").hidden=false;
-  const afficher=p=>{document.querySelector("#anim-titre").textContent=p.jeu+" — "+p.niveau;
+  const afficher=p=>{partieAnim=p;document.querySelector("#anim-titre").textContent=p.jeu+" — "+p.niveau;
     document.querySelector("#anim-code").textContent=p.code;
     document.querySelector("#anim-etat").textContent=ETATS[p.etat]+" · Manche "+p.manche+"/"+p.manches;
-    remplirJoueurs("#anim-joueurs",p,true)};
+    remplirJoueurs("#anim-joueurs",p,true);zoneManche("#anim-manche-zone",p,"animateur")};
   afficher(partie);window.ARENA_QR(partie.code,"#anim-qr",null);
   if(sourceAnim)sourceAnim.close();sourceAnim=suivre(partie.code,afficher);
 };
 [["#anim-demarrer","demarrer"],["#anim-pause","pause"],["#anim-reprendre","reprendre"],["#anim-manche","manche"],["#anim-terminer","terminer"]]
 .forEach(([sel,action])=>{const b=document.querySelector(sel);if(b)b.onclick=()=>{if(codeAnim)
   fetch("/api/parties/"+codeAnim+"/controle",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action})})}});
+
+// --- Manches en direct : le serveur garde le secret et calcule les scores ---
+let partieAnim=null,moiParticipant=null,codeParticipant=null,mancheVue=null;
+function zoneManche(sel,p,mode){
+  const z=document.querySelector(sel);if(!z)return;
+  const mc=p.mancheEnCours;
+  if(!mc){z.innerHTML="";mancheVue=null;return}
+  const cle=p.code+"-"+p.manche+"-"+mc.debut+"-"+(mc.close?"c":"o")+"-"+mc.reponsesRecues;
+  if(mode==="participant"&&mancheVue===cle)return;
+  if(mode==="participant")mancheVue=cle;
+  z.innerHTML="";
+  const q=document.createElement("p");q.className="q";q.textContent=mc.question;z.append(q);
+  const info=document.createElement("p");
+  info.textContent=mc.close?"Manche terminée":mc.reponsesRecues+"/"+p.participants.length+" réponse(s) reçue(s)";
+  z.append(info);
+  if(mc.type==="choix"&&mc.options){
+    mc.options.forEach((o,i)=>{
+      const b=document.createElement("button");b.textContent=o;
+      if(mc.close&&i===mc.bonne)b.style.outline="4px solid #2ecc71";
+      if(mode==="participant"&&!mc.close){
+        if(mc.ontRepondu.includes(moiParticipant)){b.disabled=true}
+        else b.onclick=async()=>{b.disabled=true;
+          await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({participant:moiParticipant,valeur:i})});
+          info.textContent="Réponse envoyée ! En attente des autres…";};
+      }else b.disabled=true;
+      z.append(b)});
+  }
+  if(mc.type==="reflexe"){
+    const piste=document.createElement("div");
+    piste.style.cssText="position:relative;height:70px;background:#223;border-radius:12px;margin:14px 0;overflow:hidden";
+    const zone=document.createElement("div");
+    zone.style.cssText="position:absolute;top:0;bottom:0;background:rgba(46,204,113,.45);left:"+(mc.cible-4)+"%;width:8%";
+    const cible=document.createElement("div");
+    cible.style.cssText="position:absolute;top:0;bottom:0;width:3px;background:#2ecc71;left:"+mc.cible+"%";
+    const voiture=document.createElement("div");voiture.textContent="🚗";
+    voiture.style.cssText="position:absolute;top:14px;font-size:36px;left:0;transform:translateX(-50%)";
+    piste.append(zone,cible,voiture);z.append(piste);
+    const deja=mc.ontRepondu.includes(moiParticipant);
+    if(mode==="participant"&&!mc.close&&!deja){
+      let pos=0,arretee=false;
+      const bouge=()=>{if(arretee)return;
+        pos=Math.min(100,(Date.now()-mc.debut)/1000*mc.vitesse);
+        voiture.style.left=pos+"%";
+        if(pos<100)requestAnimationFrame(bouge)};
+      requestAnimationFrame(bouge);
+      const b=document.createElement("button");b.textContent="🛑 STOP !";
+      b.style.cssText="min-height:72px;font-size:1.4rem";
+      b.onclick=async()=>{arretee=true;b.disabled=true;
+        const position=Math.min(100,(Date.now()-mc.debut)/1000*mc.vitesse);
+        voiture.style.left=position+"%";
+        await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({participant:moiParticipant,valeur:Math.round(position*10)/10})});
+        info.textContent="Voiture arrêtée ! En attente des résultats…";};
+      z.append(b);
+    }else if(mode==="participant"&&deja&&!mc.close){info.textContent="Voiture arrêtée ! En attente des résultats…"}
+  }
+  if(mc.close&&mc.resultats&&mc.resultats.length){
+    const ul=document.createElement("ul");
+    mc.resultats.forEach(r=>{const li=document.createElement("li");
+      li.textContent=r.prenom+" : +"+r.gains+" pts";ul.append(li)});
+    z.append(ul);
+  }
+}
+const btnLancer=document.querySelector("#anim-lancer-manche");
+if(btnLancer)btnLancer.onclick=async()=>{
+  if(!codeAnim||!partieAnim)return;
+  const mel=a=>a.map(x=>[Math.random(),x]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
+  let corps=null;
+  if(partieAnim.jeu==="Réflexe")corps={type:"reflexe"};
+  else if(partieAnim.jeu==="Le Grand Défi des devinettes"&&window.DEVINE){
+    const niv={"Facile":0,"Intermédiaire":1,"Expert":2}[partieAnim.niveau];
+    const banque=window.DEVINE.BASE.filter(x=>x.n===niv);
+    const d=banque[Math.floor(Math.random()*banque.length)];
+    const options=mel(d.o);
+    corps={type:"choix",question:d.q,options,bonne:options.indexOf(d.o[0]),duree:20};
+  }else{
+    document.querySelector("#anim-etat").textContent="Le module en direct de « "+partieAnim.jeu+" » n’est pas encore branché : utilisez le mode test (simulateur) pour ce jeu, ou choisissez Réflexe / Devinettes en direct.";
+    return;
+  }
+  await fetch("/api/parties/"+codeAnim+"/manche",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(corps)});
+};
+const btnClore=document.querySelector("#anim-clore");
+if(btnClore)btnClore.onclick=()=>{if(codeAnim)
+  fetch("/api/parties/"+codeAnim+"/controle",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"clore"})})};
 let sourceTv=null;
 const formTv=document.querySelector("#form-tv");
 function afficherTv(code){
@@ -884,7 +970,7 @@ function afficherTv(code){
   const afficher=p=>{document.querySelector("#tv-jeu").textContent=p.jeu+" — "+p.niveau;
     document.querySelector("#tv-code-affiche").textContent=p.code;
     document.querySelector("#tv-etat").textContent=ETATS[p.etat]+" · Manche "+p.manche+"/"+p.manches;
-    remplirJoueurs("#tv-joueurs",p,false)};
+    remplirJoueurs("#tv-joueurs",p,false);zoneManche("#tv-manche",p,"tv")};
   fetch("/api/parties/"+code).then(r=>r.json()).then(p=>{if(!p.erreur)afficher(p)});
   if(sourceTv)sourceTv.close();sourceTv=suivre(code,afficher);
 }
@@ -903,11 +989,11 @@ document.querySelector("#form-rejoindre").onsubmit=async e=>{
     const rep=await r.json();
     if(!r.ok){etat.textContent=rep.erreur||"Impossible de rejoindre. Vérifiez le code.";return}
     try{localStorage.setItem("arena-participant",JSON.stringify({code,prenom}))}catch(err){}
-    etat.textContent="Bienvenue "+prenom+" ! Vous êtes dans la salle d’attente.";
+    etat.textContent="Bienvenue "+prenom+" ! Vous êtes dans la salle d’attente.";moiParticipant=rep.participant.id;codeParticipant=code;
     document.querySelector("#participant-live").hidden=false;
     const afficher=p=>{document.querySelector("#participant-jeu").textContent=p.jeu+" — "+p.niveau;
       document.querySelector("#participant-etat").textContent=ETATS[p.etat]+" · Manche "+p.manche+"/"+p.manches;
-      remplirJoueurs("#participant-joueurs",p,false)};
+      remplirJoueurs("#participant-joueurs",p,false);zoneManche("#participant-manche",p,"participant")};
     afficher(rep.partie);suivre(code,afficher);
   }catch(err){etat.textContent="Serveur injoignable. Vérifiez que vous êtes sur le même réseau que l’animateur."}
 };
