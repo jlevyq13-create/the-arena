@@ -33,7 +33,10 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <button id="accueil-ouvrir">🎮 OUVRIR UNE SESSION</button>
 <button class="sec" data-espace="compte">👤 CRÉER UN COMPTE / SE CONNECTER</button>
 <p style="text-align:center"><a href="#" id="accueil-oublie" style="color:#f4c65d">Mot de passe oublié ?</a></p>
-<h2>Choisissez votre espace</h2>
+<p style="text-align:center"><a href="/jouer" style="color:#a9b0da">📱 Participant ? Rejoindre une session avec un code</a></p>
+<!-- Les espaces de travail n’apparaissent qu’après connexion, dans le tableau de bord du compte. -->
+<div id="accueil-espaces" hidden>
+<h2>Mes espaces</h2>
 <div class="espaces">
 <button class="sec" id="bouton-admin" hidden data-espace="admin">🛠️ Administrateur<small>Gérer la plateforme et les contenus</small></button>
 <button class="sec" data-espace="animateur">🎤 Animateur<small>Créer et diriger les parties</small></button>
@@ -44,6 +47,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <button id="rep">Tester le jeu maintenant, sans inscrits</button>
 <button class="sec" data-vue="creer">Répétition Mon Correspondant (joueurs simulés)</button><p style="text-align:center">Touchez le menu <b>☰</b> en haut à gauche pour choisir un jeu.</p><ul id="jeux" hidden></ul>
 <div id="bloc" hidden><h2>Mes parties</h2><div id="parties"></div></div>
+</div>
 </section>
 <section id="creer" hidden>
 <button class="sec" data-vue="accueil">Retour à l’accueil</button>
@@ -1956,6 +1960,7 @@ async function rafraichir(){
     document.querySelector("#compte-proprietaire").hidden=!!r.proprietaireExiste;
   }catch(e){moi=null}
   const admin=moi&&moi.role==="administrateur";
+  const ae=document.querySelector("#accueil-espaces");if(ae)ae.hidden=!moi;
   const ba=document.querySelector("#bouton-admin");if(ba)ba.hidden=!admin;
   const mt=document.querySelector("#modetest");if(mt)mt.hidden=!admin;
   document.querySelector("#compte-tableau").hidden=!moi;
