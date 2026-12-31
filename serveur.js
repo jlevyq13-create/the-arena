@@ -377,9 +377,20 @@ async function api(req, res, url) {
 
   if (sous === "/controle" && req.method === "POST") {
     const b = await corps(req);
-    const transitions = { demarrer: "en-cours", pause: "pause", reprendre: "en-cours", terminer: "terminee", manche: null, clore: null };
+    const transitions = { demarrer: "en-cours", pause: "pause", reprendre: "en-cours", terminer: "terminee", manche: null, clore: null, "changer-jeu": null };
     if (!(b.action in transitions)) return json(res, 400, { erreur: "Action inconnue" });
-    if (b.action === "clore") { cloreManche(p); }
+    if (b.action === "changer-jeu") {
+      // Même session Arena, même code : on change de jeu sans que personne
+      // ait à rescanner. Participants et points de la soirée sont conservés.
+      cloreManche(p);
+      p.jeu = String(b.jeu || "THE ARENA — Salle d’attente").slice(0, 80);
+      if (["Facile", "Intermédiaire", "Expert"].includes(b.niveau)) p.niveau = b.niveau;
+      p.manches = Math.min(20, Math.max(1, parseInt(b.manches) || p.manches || 3));
+      p.chaises = [...new Set((Array.isArray(b.chaises) ? b.chaises : [])
+        .map(x => String(x).trim().slice(0, 24)).filter(Boolean))].slice(0, 40);
+      p.manche = 0; p.mancheEnCours = null; p.etat = "attente";
+    }
+    else if (b.action === "clore") { cloreManche(p); }
     else if (b.action === "manche") { cloreManche(p); p.mancheEnCours = null; p.manche = Math.min(p.manches, p.manche + 1); p.etat = "en-cours"; }
     else {
       p.etat = transitions[b.action];

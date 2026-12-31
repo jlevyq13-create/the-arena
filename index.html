@@ -107,6 +107,8 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <div id="anim-manche-zone"></div>
 <button id="anim-lancer-manche">🎯 Lancer la manche</button>
 <button id="anim-clore" class="sec">Clore la manche et révéler</button>
+<button id="anim-changer-jeu">🔄 Changer de jeu (même code — personne ne rescanne)</button>
+<p>Choisissez le nouveau jeu dans le menu ☰ ou dans le formulaire ci-dessus, puis touchez ce bouton. Les participants restent connectés, leurs points sont conservés.</p>
 <button id="anim-terminer" class="sec">Terminer la partie</button>
 </div>
 <button class="sec" id="anim-test">Tester avec des joueurs simulés</button>
@@ -1158,6 +1160,7 @@ function suivre(code,afficher){
 }
 
 const REGLES={
+"":`<h3>🏟️ Salle d’attente Arena</h3><p>Créez la session <b>sans aucun jeu</b> : un seul code et un seul QR pour toute la soirée. Tout le monde scanne une seule fois et entre dans Arena. Ensuite, choisissez un jeu dans le menu ☰ : il se lance pour tout le monde, sans rescanner. Pour changer de jeu, même chose — les participants restent connectés et leurs points sont conservés.</p>`,
 "Mon Correspondant":`<h3>💌 Mon Correspondant — guide de l’animateur</h3>
 <p><b>But du jeu :</b> chaque participant est lié en secret à un correspondant. Il reçoit des indices écrits par ce correspondant et doit deviner de qui il s’agit.</p>
 <p><b>Avant de commencer (vous, l’animateur) :</b></p>
@@ -1228,6 +1231,7 @@ const REGLES={
     if(window.ARENA_ESPACE)window.ARENA_ESPACE("espace-animateur");
     const sel=document.querySelector("#anim-jeu");
     if(sel){sel.value=nom;sel.dispatchEvent(new Event("change"))}
+    if(window.__arenaCode&&window.ARENA_CHANGER_JEU)window.ARENA_CHANGER_JEU();
     scrollTo(0,0)};
    liste.append(b)})};
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",remplir);
@@ -1236,14 +1240,15 @@ const REGLES={
 })();
 
 const selJeu=document.querySelector("#anim-jeu");
-if(selJeu)JEUX.filter(([n,on])=>on&&ACTIFS[n]!==false).forEach(([n])=>{const o=document.createElement("option");o.textContent=n;selJeu.append(o)});
+if(selJeu){const o0=document.createElement("option");o0.value="";o0.textContent="🏟️ Salle d’attente Arena (aucun jeu pour l’instant)";selJeu.append(o0);
+JEUX.filter(([n,on])=>on&&ACTIFS[n]!==false).forEach(([n])=>{const o=document.createElement("option");o.textContent=n;selJeu.append(o)})}
 let codeAnim=null,sourceAnim=null;
 const formAnim=document.querySelector("#form-anim");
 if(formAnim)formAnim.onsubmit=async e=>{e.preventDefault();
   const r=await fetch("/api/parties",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({jeu:selJeu.value,niveau:document.querySelector("#anim-niveau").value,manches:document.querySelector("#anim-manches").value,
+    body:JSON.stringify({jeu:selJeu.value||"THE ARENA — Salle d’attente",niveau:document.querySelector("#anim-niveau").value,manches:document.querySelector("#anim-manches").value,
     chaises:selJeu.value==="Mon Correspondant"?document.querySelector("#anim-chaises").value.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean):[]})});
-  const partie=await r.json();codeAnim=partie.code;
+  const partie=await r.json();codeAnim=partie.code;window.__arenaCode=partie.code;
   document.querySelector("#anim-partie").hidden=false;
   const afficher=p=>{partieAnim=p;document.querySelector("#anim-titre").textContent=p.jeu+" — "+p.niveau;
     document.querySelector("#anim-code").textContent=p.code;
@@ -1755,6 +1760,20 @@ if(btnLancer)btnLancer.onclick=async()=>{
   }
   await fetch("/api/parties/"+codeAnim+"/manche",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(corps)});
 };
+
+window.ARENA_CHANGER_JEU=async()=>{
+  if(!window.__arenaCode)return false;
+  const jeu=document.querySelector("#anim-jeu").value;
+  if(!jeu){document.querySelector("#anim-etat").textContent="Choisissez d’abord un jeu dans le menu ☰ ou le formulaire.";return false}
+  await fetch("/api/parties/"+window.__arenaCode+"/controle",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:"changer-jeu",jeu,
+      niveau:document.querySelector("#anim-niveau").value,
+      manches:document.querySelector("#anim-manches").value,
+      chaises:jeu==="Mon Correspondant"?document.querySelector("#anim-chaises").value.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean):[]})});
+  document.querySelector("#anim-etat").textContent="Nouveau jeu : "+jeu+". Touchez « Lancer la manche » quand vous êtes prêt — personne n’a besoin de rescanner.";
+  return true};
+(()=>{const b=document.querySelector("#anim-changer-jeu");
+ if(b)b.onclick=()=>window.ARENA_CHANGER_JEU()})();
 const btnClore=document.querySelector("#anim-clore");
 if(btnClore)btnClore.onclick=()=>{if(codeAnim)
   fetch("/api/parties/"+codeAnim+"/controle",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"clore"})})};
