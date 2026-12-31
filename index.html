@@ -162,6 +162,10 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <p style="margin:4px 0"><b>🏟️ La SESSION Arena</b> = toute la soirée, une pléiade de jeux. Un seul code, un seul QR : tout le monde entre une fois et reste connecté.</p>
 <p style="margin:4px 0"><b>🎮 Une PARTIE</b> = un seul jeu (ex. : une partie de L’Œil de Lynx). L’animateur la choisit dans le menu ☰.</p>
 <p style="margin:4px 0"><b>🔁 Une MANCHE</b> = un tour à l’intérieur de cette partie (ex. : manche 2 sur 3). L’animateur lance les manches une par une.</p></div></details>
+<div id="anim-session-en-cours" hidden style="border:2px solid #3fe0d0;border-radius:12px;padding:12px;margin:10px 0;text-align:left">
+<p id="anim-session-en-cours-texte" style="margin:4px 0;font-weight:600"></p>
+<p style="margin:4px 0;color:#a9b0da">La session reste vivante : les participants restent connectés, personne ne rescanne.</p>
+<button id="anim-reprendre-session">▶ Reprendre la session en cours</button></div>
 <form id="form-anim"><label for="anim-jeu">Jeu</label><select id="anim-jeu"></select>
 <div id="anim-regles" style="border:2px solid #f4c65d;border-radius:12px;padding:12px;margin:10px 0;text-align:left"></div>
 <label for="anim-niveau">Niveau</label><select id="anim-niveau"><option>Facile</option><option>Intermédiaire</option><option>Expert</option></select>
@@ -184,6 +188,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <div id="anim-qr" style="text-align:center"></div>
 <h3>Participants inscrits</h3><ul id="anim-joueurs-inscription"></ul>
 <button id="anim-fermer-inscription">✅ Mettre fin à l’inscription</button>
+<button class="sec" id="anim-retour-page-inscription">← Retour à la page animateur</button>
 </div>
 <div id="anim-commande" hidden>
 <h3 id="anim-titre"></h3>
@@ -195,6 +200,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <button id="anim-clore" class="sec">Clore la manche et révéler</button>
 <button id="anim-changer-jeu" class="sec">🔄 Changer de jeu (personne ne rescanne)</button>
 <button id="anim-rouvrir-inscription" class="sec">📝 Rouvrir l’inscription (revoir le code)</button>
+<button class="sec" id="anim-retour-page">← Retour à la page animateur</button>
 <details style="margin:10px 0"><summary style="cursor:pointer;color:#a9b0da;font-weight:700">Autres contrôles de la session</summary>
 <div class="g"><button id="anim-demarrer" class="sec">▶ Démarrer</button><button id="anim-pause" class="sec">⏸ Pause</button>
 <button id="anim-reprendre" class="sec">▶ Reprendre</button><button id="anim-manche" class="sec">Manche suivante</button></div>
@@ -1098,6 +1104,7 @@ const montrer=id=>{for(const sec of document.querySelectorAll("main > section"))
 window.ARENA_ESPACE=montrer;
 document.querySelectorAll("[data-espace]").forEach(b=>b.onclick=()=>{
   const cible=ROUTES[b.dataset.espace]||"accueil";montrer(cible);
+  if(cible==="espace-animateur"&&window.ARENA_ANIM_ACCUEIL)window.ARENA_ANIM_ACCUEIL();
   try{history.replaceState(null,"",b.dataset.espace==="accueil"?"/":"/"+(b.dataset.espace==="participant"?"jouer":b.dataset.espace))}catch(e){}
 });
 const chemin=location.pathname.replace(/\/+$/,"").split("/").pop();
@@ -1325,7 +1332,7 @@ const REGLES={
     if(window.ARENA_ESPACE)window.ARENA_ESPACE("espace-animateur");
     const sel=document.querySelector("#anim-jeu");
     if(sel){sel.value=nom;sel.dispatchEvent(new Event("change"))}
-    if(window.__arenaCode&&window.ARENA_CHANGER_JEU)window.ARENA_CHANGER_JEU();
+    if(window.__arenaCode&&window.ARENA_CHANGER_JEU){if(window.ARENA_ANIM_SESSION)window.ARENA_ANIM_SESSION();window.ARENA_CHANGER_JEU()}else if(window.ARENA_ANIM_ACCUEIL)window.ARENA_ANIM_ACCUEIL();
     scrollTo(0,0)};
    liste.append(b)})};
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",remplir);
@@ -1343,39 +1350,39 @@ function libelleSession(p){
   return "🏟️ Session Arena · 🎮 Partie : "+p.jeu+" ("+p.niveau+") · 🔁 Manche "+
     Math.max(1,p.manche)+"/"+p.manches;
 }
-let codeAnim=null,sourceAnim=null;
-const formAnim=document.querySelector("#form-anim");
-if(formAnim)formAnim.onsubmit=async e=>{e.preventDefault();
-  const r=await fetch("/api/parties",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({jeu:selJeu.value||"THE ARENA — Salle d’attente",niveau:document.querySelector("#anim-niveau").value,manches:document.querySelector("#anim-manches").value,
-    chaises:selJeu.value==="Mon Correspondant"?document.querySelector("#anim-chaises").value.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean):[]})});
-  const partie=await r.json();
-  if(!partie.code){alert(partie.erreur||"Impossible d’ouvrir la session. Connectez-vous à votre compte.");return}
-  codeAnim=partie.code;window.__arenaCode=partie.code;
-  document.querySelector("#anim-partie").hidden=false;
-  const afficher=p=>{partieAnim=p;
-    const inscription=!!p.inscriptionOuverte;
-    window.__arenaInscriptionOuverte=inscription;
-    // Pendant l'inscription : écran SIMPLE — invitation, code, QR,
-    // participants qui arrivent, et le seul bouton « Mettre fin à
-    // l'inscription ». Formulaire, menu ☰ et autres liens disparaissent.
-    document.querySelector("#anim-inscription").hidden=!inscription;
-    document.querySelector("#anim-commande").hidden=inscription;
-    document.querySelector("#form-anim").hidden=inscription;
-    document.querySelector("#anim-retour").hidden=inscription;
-    document.querySelector("#anim-entete").hidden=inscription;
-    document.querySelector("#anim-vocab").hidden=inscription;
-    document.querySelector("#anim-test").hidden=inscription;
-    const mb=document.querySelector("#menu-bouton"),mn=document.querySelector("#menu-jeux");
-    if(mb)mb.hidden=inscription;if(mn&&inscription)mn.hidden=true;
-    if(inscription){
-      document.querySelector("#anim-code").textContent=p.code;
-      const qr=document.querySelector("#anim-qr");
-      if(qr.dataset.code!==p.code){qr.dataset.code=p.code;window.ARENA_QR(p.code,"#anim-qr",null)}
-      remplirJoueurs("#anim-joueurs-inscription",p,true);
-      return;
-    }
-    // Inscription terminée : le code et le QR DISPARAISSENT de l'écran.
+let codeAnim=null,sourceAnim=null,animVue="accueil",partieAnim=null;
+function majVueAnim(){
+  const enSession=animVue==="session"&&!!codeAnim;
+  const p=partieAnim;
+  document.querySelector("#anim-partie").hidden=!enSession;
+  document.querySelector("#form-anim").hidden=enSession;
+  document.querySelector("#anim-retour").hidden=enSession;
+  document.querySelector("#anim-entete").hidden=enSession&&!!(p&&p.inscriptionOuverte);
+  document.querySelector("#anim-vocab").hidden=enSession;
+  document.querySelector("#anim-test").hidden=enSession;
+  const enc=document.querySelector("#anim-session-en-cours");
+  const reprenable=!enSession&&codeAnim&&p&&p.etat!=="terminee";
+  enc.hidden=!reprenable;
+  if(reprenable)document.querySelector("#anim-session-en-cours-texte").textContent=
+    "🏟️ Session en cours — "+(p.participants?p.participants.length:0)+" participant(s) connecté(s)"+
+    ((p.jeu&&!p.jeu.includes("Salle d’attente"))?" · 🎮 Partie : "+p.jeu:"")+".";
+  const mb=document.querySelector("#menu-bouton"),mn=document.querySelector("#menu-jeux");
+  if(mb&&window.__arenaConnecte!==false)mb.hidden=enSession&&!!(p&&p.inscriptionOuverte);
+  if(mn&&enSession&&p&&p.inscriptionOuverte)mn.hidden=true;
+}
+window.ARENA_ANIM_ACCUEIL=()=>{animVue="accueil";majVueAnim();scrollTo(0,0)};
+window.ARENA_ANIM_SESSION=()=>{if(codeAnim){animVue="session";majVueAnim();scrollTo(0,0)}};
+function afficherAnim(p){partieAnim=p;
+  const inscription=!!p.inscriptionOuverte;
+  window.__arenaInscriptionOuverte=inscription;
+  document.querySelector("#anim-inscription").hidden=!inscription;
+  document.querySelector("#anim-commande").hidden=inscription;
+  if(inscription){
+    document.querySelector("#anim-code").textContent=p.code;
+    const qr=document.querySelector("#anim-qr");
+    if(qr.dataset.code!==p.code){qr.dataset.code=p.code;window.ARENA_QR(p.code,"#anim-qr",null)}
+    remplirJoueurs("#anim-joueurs-inscription",p,true);
+  }else{
     document.querySelector("#anim-code").textContent="";
     const qr=document.querySelector("#anim-qr");qr.innerHTML="";delete qr.dataset.code;
     document.querySelector("#anim-titre").textContent=libelleSession(p);
@@ -1391,10 +1398,41 @@ if(formAnim)formAnim.onsubmit=async e=>{e.preventDefault();
       :ETATS[p.etat];
     document.querySelector("#anim-rouvrir-inscription").hidden=
       p.etat==="terminee"||mancheActive;
-    remplirJoueurs("#anim-joueurs",p,true);zoneManche("#anim-manche-zone",p,"animateur")};
-  afficher(partie);
-  if(sourceAnim)sourceAnim.close();sourceAnim=suivre(partie.code,afficher);
+    remplirJoueurs("#anim-joueurs",p,true);zoneManche("#anim-manche-zone",p,"animateur");
+  }
+  if(p.etat==="terminee"){try{localStorage.removeItem("arena-session-animateur")}catch(e){}}
+  majVueAnim();
+}
+function attacherSessionAnim(partie,vue){
+  codeAnim=partie.code;window.__arenaCode=partie.code;
+  try{localStorage.setItem("arena-session-animateur",partie.code)}catch(e){}
+  animVue=vue||"session";
+  afficherAnim(partie);
+  if(sourceAnim)sourceAnim.close();sourceAnim=suivre(partie.code,afficherAnim);
+}
+const formAnim=document.querySelector("#form-anim");
+if(formAnim)formAnim.onsubmit=async e=>{e.preventDefault();
+  const r=await fetch("/api/parties",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({jeu:selJeu.value||"THE ARENA — Salle d’attente",niveau:document.querySelector("#anim-niveau").value,manches:document.querySelector("#anim-manches").value,
+    chaises:selJeu.value==="Mon Correspondant"?document.querySelector("#anim-chaises").value.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean):[]})});
+  const partie=await r.json();
+  if(!partie.code){alert(partie.erreur||"Impossible d’ouvrir la session. Connectez-vous à votre compte.");return}
+  attacherSessionAnim(partie,"session");
 };
+["#anim-retour-page","#anim-retour-page-inscription"].forEach(sel=>{
+  const b=document.querySelector(sel);if(b)b.onclick=()=>window.ARENA_ANIM_ACCUEIL()});
+const btnReprendre=document.querySelector("#anim-reprendre-session");
+if(btnReprendre)btnReprendre.onclick=()=>window.ARENA_ANIM_SESSION();
+// Reprise après rechargement : la session durable est retrouvée, mais on
+// arrive sur la première page animateur avec l'encadré « reprendre ».
+(async()=>{let code=null;try{code=localStorage.getItem("arena-session-animateur")}catch(e){}
+  if(!code)return;
+  try{const r=await fetch("/api/parties/"+encodeURIComponent(code));
+    if(!r.ok){try{localStorage.removeItem("arena-session-animateur")}catch(e){}return}
+    const p=await r.json();
+    if(p.etat==="terminee"){try{localStorage.removeItem("arena-session-animateur")}catch(e){}return}
+    attacherSessionAnim(p,"accueil");
+  }catch(e){}})();
 [["#anim-demarrer","demarrer"],["#anim-pause","pause"],["#anim-reprendre","reprendre"],["#anim-manche","manche"],["#anim-terminer","terminer"],["#anim-fermer-inscription","fermer-inscription"],["#anim-rouvrir-inscription","rouvrir-inscription"]]
 .forEach(([sel,action])=>{const b=document.querySelector(sel);if(b)b.onclick=()=>{if(codeAnim)
   fetch("/api/parties/"+codeAnim+"/controle",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action})})}});
@@ -1403,7 +1441,7 @@ setInterval(()=>{document.querySelectorAll(".compte-rebours").forEach(el=>{
   const reste=Math.max(0,Math.ceil(((+el.dataset.fin||0)-Date.now())/1000));
   el.textContent="⏱ "+reste+" s"})},200);
 // --- Manches en direct : le serveur garde le secret et calcule les scores ---
-let partieAnim=null,moiParticipant=null,codeParticipant=null,mancheVue=null;
+let moiParticipant=null,codeParticipant=null,mancheVue=null;
 function zoneManche(sel,p,mode){
   const z=document.querySelector(sel);if(!z)return;
   const mc=p.mancheEnCours;
@@ -2032,7 +2070,7 @@ async function rafraichir(){
   }catch(e){moi=null}
   const admin=moi&&moi.role==="administrateur";
   const ae=document.querySelector("#accueil-espaces");if(ae)ae.hidden=true; // premier écran : toujours seulement les trois liens
-  const mb=document.querySelector("#menu-bouton");if(mb&&!window.__arenaParticipant)mb.hidden=!moi;
+  window.__arenaConnecte=!!moi;const mb=document.querySelector("#menu-bouton");if(mb&&!window.__arenaParticipant)mb.hidden=!moi;
   const ba=document.querySelector("#bouton-admin");if(ba)ba.hidden=!admin;
   const ca=document.querySelector("#compte-admin");if(ca)ca.hidden=!admin;
   const mt=document.querySelector("#modetest");if(mt)mt.hidden=!admin;
@@ -2054,7 +2092,7 @@ async function rafraichir(){
   }
 }
 window.ARENA_COMPTE=rafraichir;
-const ouvrir=()=>{if(moi)window.ARENA_ESPACE("espace-animateur");
+const ouvrir=()=>{if(moi){window.ARENA_ESPACE("espace-animateur");if(window.ARENA_ANIM_ACCUEIL)window.ARENA_ANIM_ACCUEIL()}
   else{window.ARENA_ESPACE("espace-compte");
     etat.textContent="Connectez-vous ou créez un compte pour ouvrir une session Arena."}};
 document.querySelector("#accueil-ouvrir").onclick=ouvrir;
