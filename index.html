@@ -101,12 +101,12 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <button class="sec" data-espace="participant">📱 Participant<small>Rejoindre avec un code</small></button>
 </div>
 <p>Choisissez ensuite votre partie dans le menu ☰, le niveau de difficulté et le nombre de manches, puis lancez la manche 1. Vos participants entrent avec le code ou le QR, une seule fois pour toute la session.</p>
-<h3>Mes sessions</h3><ul id="compte-sessions"></ul>
-<h3>Mes informations</h3>
+<details style="margin:10px 0"><summary style="cursor:pointer;color:#f4c65d;font-weight:700">🗂️ Mes sessions</summary><ul id="compte-sessions"></ul></details>
+<details style="margin:10px 0"><summary style="cursor:pointer;color:#f4c65d;font-weight:700">👤 Mes informations</summary>
 <form id="form-profil"><label for="profil-nom">Nom et prénom</label><input id="profil-nom" maxlength="80">
 <label for="profil-actuel">Mot de passe actuel (pour le changer)</label><input id="profil-actuel" type="password" autocomplete="current-password">
 <label for="profil-nouveau">Nouveau mot de passe</label><input id="profil-nouveau" type="password" autocomplete="new-password">
-<button>Enregistrer</button></form>
+<button>Enregistrer</button></form></details>
 <button class="sec" id="compte-deconnexion">Se déconnecter</button>
 </div>
 <div id="compte-formulaires">
