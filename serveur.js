@@ -36,6 +36,76 @@ function sauvegarder() {
     fs.renameSync(tmp, FICHIER_DONNEES);
   } catch (e) { console.error("Sauvegarde impossible :", e.message); }
 }
+
+// --- Comptes utilisateurs et propriétaire (rôles distincts, côté serveur) ---
+// Les mots de passe ne sont jamais stockés en clair : empreinte scrypt salée.
+// Un utilisateur ordinaire ne peut jamais devenir administrateur : le rôle
+// n'est jamais lu depuis la requête, il est fixé à la création du compte.
+const FICHIER_COMPTES = path.join(process.env.ARENA_DATA_DIR || path.join(__dirname, "data"), "comptes.json");
+let comptes = { utilisateurs: [], sessions: {} };
+try { comptes = JSON.parse(fs.readFileSync(FICHIER_COMPTES, "utf8")) || comptes; } catch (e) {}
+if (!Array.isArray(comptes.utilisateurs)) comptes.utilisateurs = [];
+if (!comptes.sessions) comptes.sessions = {};
+function sauvegarderComptes() {
+  for (let essai = 0; essai < 3; essai++) {
+    try {
+      fs.mkdirSync(path.dirname(FICHIER_COMPTES), { recursive: true });
+      const tmp = FICHIER_COMPTES + ".tmp";
+      fs.writeFileSync(tmp, JSON.stringify(comptes));
+      fs.renameSync(tmp, FICHIER_COMPTES);
+      return true;
+    } catch (e) { console.error("Sauvegarde des comptes impossible :", e.message); }
+  }
+  return false;
+}
+function empreinte(motDePasse, sel) {
+  return crypto.scryptSync(String(motDePasse), sel, 64).toString("hex");
+}
+function motDePasseValide(mdp) {
+  return typeof mdp === "string" && mdp.length >= 8 && /[A-Za-z]/.test(mdp) && /\d/.test(mdp);
+}
+function utilisateurPublic(u) {
+  return u ? { id: u.id, nom: u.nom, courriel: u.courriel, pseudo: u.pseudo,
+    role: u.role, courrielVerifie: !!u.courrielVerifie, creeLe: u.creeLe } : null;
+}
+function creerSession(res, u) {
+  const jeton = crypto.randomBytes(32).toString("hex");
+  comptes.sessions[jeton] = { utilisateur: u.id, expire: Date.now() + 30 * 24 * 3600 * 1000 };
+  sauvegarderComptes();
+  res.setHeader("Set-Cookie", "arena_session=" + jeton +
+    "; HttpOnly; SameSite=Lax; Path=/; Max-Age=" + (30 * 24 * 3600));
+}
+function utilisateurConnecte(req) {
+  const m = String(req.headers.cookie || "").match(/(?:^|;\s*)arena_session=([0-9a-f]{64})/);
+  if (!m) return null;
+  const sess = comptes.sessions[m[1]];
+  if (!sess || sess.expire < Date.now()) return null;
+  return comptes.utilisateurs.find(u => u.id === sess.utilisateur) || null;
+}
+function nouveauCompte(b, role) {
+  const nom = String(b.nom || "").trim().slice(0, 80);
+  const courriel = String(b.courriel || "").trim().toLowerCase().slice(0, 120);
+  const pseudo = String(b.pseudo || "").trim().slice(0, 30);
+  if (!nom) return { erreur: "Entrez votre nom et prénom." };
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(courriel)) return { erreur: "Adresse courriel invalide." };
+  if (!/^[A-Za-z0-9_.-]{3,30}$/.test(pseudo))
+    return { erreur: "Nom d’utilisateur : 3 à 30 caractères (lettres, chiffres, . _ -)." };
+  if (!motDePasseValide(b.motDePasse))
+    return { erreur: "Mot de passe sécurisé : au moins 8 caractères, avec une lettre et un chiffre." };
+  if (b.motDePasse !== b.confirmation) return { erreur: "Les deux mots de passe ne correspondent pas." };
+  if (comptes.utilisateurs.some(u => u.courriel === courriel))
+    return { erreur: "Un compte existe déjà avec cette adresse courriel." };
+  if (comptes.utilisateurs.some(u => u.pseudo.toLowerCase() === pseudo.toLowerCase()))
+    return { erreur: "Ce nom d’utilisateur est déjà pris. Choisissez-en un autre." };
+  const sel = crypto.randomBytes(16).toString("hex");
+  const u = { id: crypto.randomUUID(), nom, courriel, pseudo, role,
+    sel, empreinte: empreinte(b.motDePasse, sel),
+    courrielVerifie: false, jetonVerification: crypto.randomBytes(24).toString("hex"),
+    jetonReinitialisation: null, creeLe: new Date().toISOString() };
+  comptes.utilisateurs.push(u);
+  if (!sauvegarderComptes()) { comptes.utilisateurs.pop(); return { erreur: "Sauvegarde impossible, réessayez." }; }
+  return { utilisateur: u };
+}
 function vuePublique(p) {
   const v = {
     code: p.code, jeu: p.jeu, niveau: p.niveau, manches: p.manches,
@@ -323,14 +393,116 @@ function corps(req) {
 async function api(req, res, url) {
   if (url === "/api/sante") return json(res, 200, { ok: true, app: "THE ARENA", espaces: ["admin", "animateur", "tv", "jouer"], demarreLe: DEMARRE_LE, parties: Object.keys(parties).length });
 
+
+  // --- Comptes ---
+  if (url === "/api/compte/inscription" && req.method === "POST") {
+    const b = await corps(req);
+    if (!b.conditions) return json(res, 400, { erreur: "Vous devez accepter les conditions d’utilisation." });
+    const r = nouveauCompte(b, "utilisateur"); // jamais administrateur
+    if (r.erreur) return json(res, 400, r);
+    creerSession(res, r.utilisateur);
+    return json(res, 201, { utilisateur: utilisateurPublic(r.utilisateur),
+      message: "Compte créé ! Bienvenue dans THE ARENA." });
+  }
+  if (url === "/api/compte/proprietaire" && req.method === "POST") {
+    // Création du compte propriétaire : possible une seule fois, tant
+    // qu'aucun administrateur n'existe. Ensuite, route définitivement fermée.
+    if (comptes.utilisateurs.some(u => u.role === "administrateur"))
+      return json(res, 403, { erreur: "Le compte propriétaire existe déjà. Accès refusé." });
+    const b = await corps(req);
+    const r = nouveauCompte(b, "administrateur");
+    if (r.erreur) return json(res, 400, r);
+    r.utilisateur.courrielVerifie = true; sauvegarderComptes();
+    creerSession(res, r.utilisateur);
+    return json(res, 201, { utilisateur: utilisateurPublic(r.utilisateur),
+      message: "Compte propriétaire créé. Vous êtes l’administrateur de THE ARENA." });
+  }
+  if (url === "/api/compte/connexion" && req.method === "POST") {
+    const b = await corps(req);
+    const ident = String(b.identifiant || "").trim().toLowerCase();
+    const u = comptes.utilisateurs.find(x =>
+      x.courriel === ident || x.pseudo.toLowerCase() === ident);
+    if (!u || !crypto.timingSafeEqual(Buffer.from(empreinte(b.motDePasse || "", u.sel)),
+        Buffer.from(u.empreinte)))
+      return json(res, 401, { erreur: "Identifiant ou mot de passe incorrect." });
+    creerSession(res, u);
+    return json(res, 200, { utilisateur: utilisateurPublic(u) });
+  }
+  if (url === "/api/compte/deconnexion" && req.method === "POST") {
+    const m = String(req.headers.cookie || "").match(/(?:^|;\s*)arena_session=([0-9a-f]{64})/);
+    if (m) { delete comptes.sessions[m[1]]; sauvegarderComptes(); }
+    res.setHeader("Set-Cookie", "arena_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0");
+    return json(res, 200, { ok: true });
+  }
+  if (url === "/api/compte/moi" && req.method === "GET") {
+    const u = utilisateurConnecte(req);
+    return json(res, 200, { utilisateur: utilisateurPublic(u),
+      proprietaireExiste: comptes.utilisateurs.some(x => x.role === "administrateur") });
+  }
+  if (url === "/api/compte/profil" && req.method === "POST") {
+    const u = utilisateurConnecte(req);
+    if (!u) return json(res, 401, { erreur: "Connectez-vous d’abord." });
+    const b = await corps(req);
+    // Seuls le nom et le mot de passe sont modifiables. Le rôle, le courriel
+    // et le pseudo ne peuvent pas être changés par cette route.
+    if (b.nom) u.nom = String(b.nom).trim().slice(0, 80);
+    if (b.nouveauMotDePasse) {
+      if (!crypto.timingSafeEqual(Buffer.from(empreinte(b.motDePasseActuel || "", u.sel)),
+          Buffer.from(u.empreinte)))
+        return json(res, 401, { erreur: "Mot de passe actuel incorrect." });
+      if (!motDePasseValide(b.nouveauMotDePasse))
+        return json(res, 400, { erreur: "Mot de passe sécurisé : au moins 8 caractères, avec une lettre et un chiffre." });
+      u.sel = crypto.randomBytes(16).toString("hex");
+      u.empreinte = empreinte(b.nouveauMotDePasse, u.sel);
+    }
+    sauvegarderComptes();
+    return json(res, 200, { utilisateur: utilisateurPublic(u) });
+  }
+  if (url === "/api/compte/mot-de-passe-oublie" && req.method === "POST") {
+    const b = await corps(req);
+    const u = comptes.utilisateurs.find(x => x.courriel === String(b.courriel || "").trim().toLowerCase());
+    if (u) { u.jetonReinitialisation = crypto.randomBytes(24).toString("hex"); sauvegarderComptes(); }
+    // Réponse identique que le compte existe ou non (pas d'énumération).
+    return json(res, 200, { message: "Si un compte existe avec cette adresse, un lien de réinitialisation sera envoyé. " +
+      "Note : l’envoi de courriels n’est pas encore branché sur ce serveur; le propriétaire peut vous aider depuis l’espace administrateur." });
+  }
+  if (url === "/api/compte/reinitialiser" && req.method === "POST") {
+    const b = await corps(req);
+    const u = comptes.utilisateurs.find(x => x.jetonReinitialisation &&
+      x.jetonReinitialisation === String(b.jeton || ""));
+    if (!u) return json(res, 400, { erreur: "Lien de réinitialisation invalide ou expiré." });
+    if (!motDePasseValide(b.nouveauMotDePasse))
+      return json(res, 400, { erreur: "Mot de passe sécurisé : au moins 8 caractères, avec une lettre et un chiffre." });
+    u.sel = crypto.randomBytes(16).toString("hex");
+    u.empreinte = empreinte(b.nouveauMotDePasse, u.sel);
+    u.jetonReinitialisation = null; sauvegarderComptes();
+    return json(res, 200, { message: "Mot de passe changé. Vous pouvez vous connecter." });
+  }
+  if (url === "/api/compte/mes-sessions" && req.method === "GET") {
+    const u = utilisateurConnecte(req);
+    if (!u) return json(res, 401, { erreur: "Connectez-vous d’abord." });
+    return json(res, 200, { sessions: Object.values(parties)
+      .filter(p => p.proprietaire === u.id)
+      .map(p => ({ code: p.code, jeu: p.jeu, niveau: p.niveau, etat: p.etat,
+        participants: p.participants.length, creeeLe: p.creeeLe })) });
+  }
+  if (url === "/api/admin/comptes" && req.method === "GET") {
+    const u = utilisateurConnecte(req);
+    if (!u || u.role !== "administrateur")
+      return json(res, 403, { erreur: "Accès refusé : espace réservé au propriétaire de THE ARENA." });
+    return json(res, 200, { comptes: comptes.utilisateurs.map(utilisateurPublic) });
+  }
+
   if (url === "/api/parties" && req.method === "POST") {
+    const proprietaire = utilisateurConnecte(req);
+    if (!proprietaire) return json(res, 401, { erreur: "Connectez-vous à votre compte pour ouvrir une session Arena." });
     const b = await corps(req);
     let code; do { code = String(100000 + crypto.randomInt(900000)); } while (parties[code]);
     parties[code] = {
       code, jeu: String(b.jeu || "Mon Correspondant").slice(0, 60),
       niveau: ["Facile", "Intermédiaire", "Expert"].includes(b.niveau) ? b.niveau : "Facile",
       manches: Math.min(20, Math.max(1, parseInt(b.manches) || 3)),
-      etat: "attente", manche: 0, creeeLe: new Date().toISOString(), participants: [],
+      etat: "attente", manche: 0, creeeLe: new Date().toISOString(), participants: [], proprietaire: proprietaire.id,
       // Mon Correspondant : noms déjà écrits sur les chaises, visibles de tous.
       chaises: [...new Set((Array.isArray(b.chaises) ? b.chaises : [])
         .map(x => String(x).trim().slice(0, 24)).filter(Boolean))].slice(0, 40),
@@ -375,6 +547,13 @@ async function api(req, res, url) {
     return json(res, 200, { participant: { id: part.id, prenom: part.prenom, points: part.points }, partie: vuePublique(p) });
   }
 
+
+  if (["/controle", "/manche", "/retirer"].includes(sous) && req.method === "POST") {
+    const u = utilisateurConnecte(req);
+    if (!u) return json(res, 401, { erreur: "Connectez-vous à votre compte pour diriger cette session." });
+    if (p.proprietaire && p.proprietaire !== u.id && u.role !== "administrateur")
+      return json(res, 403, { erreur: "Cette session appartient à un autre utilisateur." });
+  }
   if (sous === "/controle" && req.method === "POST") {
     const b = await corps(req);
     const transitions = { demarrer: "en-cours", pause: "pause", reprendre: "en-cours", terminer: "terminee", manche: null, clore: null, "changer-jeu": null };
@@ -777,7 +956,20 @@ const serveur = http.createServer((req, res) => {
   const url = decodeURIComponent((req.url || "/").split("?")[0]);
   if (url.startsWith("/api/")) { api(req, res, url).catch(e => json(res, 500, { erreur: e.message })); return; }
   // Les 4 espaces sont des routes de la même plateforme (une seule application).
-  const ESPACES = ["/", "/admin", "/animateur", "/tv", "/jouer", "/participant"];
+  if (url === "/admin") {
+    const u = utilisateurConnecte(req);
+    if (!u || u.role !== "administrateur") {
+      res.writeHead(403, { "Content-Type": "text/html; charset=utf-8" });
+      res.end("<!doctype html><html lang=fr><meta charset=utf-8><title>THE ARENA — Accès refusé</title>" +
+        "<body style='font-family:system-ui;background:#10153a;color:#eef0ff;text-align:center;padding:12vh 20px'>" +
+        "<div style='font-size:3rem'>🏟️</div><h1>THE ARENA</h1>" +
+        "<p>Cet espace est privé et réservé au propriétaire de THE ARENA.</p>" +
+        "<p><a style='color:#f4c65d' href='/compte'>Se connecter à mon compte</a> · " +
+        "<a style='color:#f4c65d' href='/'>Retour à l’accueil</a></p></body></html>");
+      return;
+    }
+  }
+  const ESPACES = ["/", "/admin", "/animateur", "/tv", "/jouer", "/participant", "/compte"];
   const relatif = ESPACES.includes(url) ? "index.html" : url.replace(/^\/+/, "");
   if (relatif.startsWith("data/")) { res.writeHead(403).end("Interdit"); return; }
   const fichier = path.join(__dirname, relatif);

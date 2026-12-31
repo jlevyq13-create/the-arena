@@ -29,15 +29,18 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 </nav>
 <main>
 <section id="accueil">
-<div class="arene"><h1>THE ARENA</h1><p>Observe, écoute, réfléchis, joue !</p></div>
+<div class="arene"><div style="font-size:3rem">🏟️</div><h1>THE ARENA</h1><p>Observe, écoute, réfléchis, joue !<br>Bienvenue dans l’arène des jeux de groupe : ouvrez une session, invitez vos participants avec un seul code, et enchaînez les parties.</p></div>
+<button id="accueil-ouvrir">🎮 OUVRIR UNE SESSION</button>
+<button class="sec" data-espace="compte">👤 CRÉER UN COMPTE / SE CONNECTER</button>
+<p style="text-align:center"><a href="#" id="accueil-oublie" style="color:#f4c65d">Mot de passe oublié ?</a></p>
 <h2>Choisissez votre espace</h2>
 <div class="espaces">
-<button class="sec" data-espace="admin">🛠️ Administrateur<small>Gérer la plateforme et les contenus</small></button>
+<button class="sec" id="bouton-admin" hidden data-espace="admin">🛠️ Administrateur<small>Gérer la plateforme et les contenus</small></button>
 <button class="sec" data-espace="animateur">🎤 Animateur<small>Créer et diriger les parties</small></button>
 <button class="sec" data-espace="tv">📺 Télévision<small>Écran public, visible de loin</small></button>
 <button class="sec" data-espace="participant">📱 Participant<small>Rejoindre avec un code</small></button>
 </div>
-<button id="modetest" class="sec">MODE TEST (administrateur)</button>
+<button id="modetest" class="sec" hidden>MODE TEST (administrateur)</button>
 <button id="rep">Tester le jeu maintenant, sans inscrits</button>
 <button class="sec" data-vue="creer">Répétition Mon Correspondant (joueurs simulés)</button><p style="text-align:center">Touchez le menu <b>☰</b> en haut à gauche pour choisir un jeu.</p><ul id="jeux" hidden></ul>
 <div id="bloc" hidden><h2>Mes parties</h2><div id="parties"></div></div>
@@ -78,6 +81,58 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <label for="jeu-cat">Catégorie</label><input id="jeu-cat" maxlength="40" placeholder="Ex. : Observation, Quiz, Rapidité…">
 <button>Ajouter au catalogue</button></form><p id="etat-jeu" role="status"></p>
 <p>À venir : statistiques des parties et paramètres généraux.</p>
+</section>
+
+<section id="espace-compte" hidden>
+<button class="sec" data-espace="accueil">Retour à l’accueil</button>
+<div style="text-align:center"><div style="font-size:2.6rem">🏟️</div><h2>THE ARENA — Mon compte</h2></div>
+<div id="compte-tableau" hidden>
+<h3 id="compte-bienvenue"></h3>
+<p id="compte-role"></p>
+<button id="compte-ouvrir">🎮 OUVRIR UNE SESSION</button>
+<p>Choisissez ensuite votre partie dans le menu ☰, le niveau de difficulté et le nombre de manches, puis lancez la manche 1. Vos participants entrent avec le code ou le QR, une seule fois pour toute la session.</p>
+<h3>Mes sessions</h3><ul id="compte-sessions"></ul>
+<h3>Mes informations</h3>
+<form id="form-profil"><label for="profil-nom">Nom et prénom</label><input id="profil-nom" maxlength="80">
+<label for="profil-actuel">Mot de passe actuel (pour le changer)</label><input id="profil-actuel" type="password" autocomplete="current-password">
+<label for="profil-nouveau">Nouveau mot de passe</label><input id="profil-nouveau" type="password" autocomplete="new-password">
+<button>Enregistrer</button></form>
+<button class="sec" id="compte-deconnexion">Se déconnecter</button>
+</div>
+<div id="compte-formulaires">
+<h3>Se connecter</h3>
+<form id="form-connexion"><label for="conn-identifiant">Adresse courriel ou nom d’utilisateur</label>
+<input id="conn-identifiant" autocomplete="username">
+<label for="conn-mdp">Mot de passe</label><input id="conn-mdp" type="password" autocomplete="current-password">
+<button>SE CONNECTER</button></form>
+<p><a href="#" id="lien-oublie" style="color:#f4c65d">Mot de passe oublié ?</a></p>
+<form id="form-oublie" hidden><label for="oublie-courriel">Votre adresse courriel</label>
+<input id="oublie-courriel" type="email" autocomplete="email"><button>Envoyer le lien de réinitialisation</button></form>
+<h3>Créer un compte</h3>
+<form id="form-inscription">
+<label for="ins-nom">Nom et prénom</label><input id="ins-nom" maxlength="80" autocomplete="name">
+<label for="ins-courriel">Adresse courriel</label><input id="ins-courriel" type="email" autocomplete="email">
+<label for="ins-pseudo">Nom d’utilisateur</label><input id="ins-pseudo" maxlength="30" autocomplete="username">
+<label for="ins-mdp">Mot de passe (8 caractères minimum, une lettre et un chiffre)</label>
+<input id="ins-mdp" type="password" autocomplete="new-password">
+<label for="ins-mdp2">Confirmation du mot de passe</label>
+<input id="ins-mdp2" type="password" autocomplete="new-password">
+<label><input type="checkbox" id="ins-conditions"> J’accepte les conditions d’utilisation de THE ARENA</label>
+<button>CRÉER UN COMPTE</button></form>
+<div id="compte-proprietaire" hidden>
+<h3>👑 Première installation — compte propriétaire</h3>
+<p>Aucun compte propriétaire n’existe encore. Le propriétaire de THE ARENA crée ici son compte administrateur, une seule fois. Ensuite, cette porte se ferme définitivement.</p>
+<form id="form-proprietaire">
+<label for="prop-nom">Nom et prénom du propriétaire</label><input id="prop-nom" maxlength="80">
+<label for="prop-courriel">Adresse courriel</label><input id="prop-courriel" type="email">
+<label for="prop-pseudo">Nom d’utilisateur</label><input id="prop-pseudo" maxlength="30">
+<label for="prop-mdp">Mot de passe (8 caractères minimum, une lettre et un chiffre)</label>
+<input id="prop-mdp" type="password" autocomplete="new-password">
+<label for="prop-mdp2">Confirmation du mot de passe</label>
+<input id="prop-mdp2" type="password" autocomplete="new-password">
+<button>CRÉER LE COMPTE PROPRIÉTAIRE</button></form></div>
+</div>
+<p id="compte-etat" role="status"></p>
 </section>
 <section id="espace-animateur" hidden>
 <button class="sec" data-espace="accueil">Retour à l’accueil</button>
@@ -1007,7 +1062,7 @@ window.ARENA_QR=function(code,zoneId,lienId){
 <script>
 // Étape 1 — navigation des 4 espaces (administrateur, animateur, télévision, participant)
 (()=>{
-const ROUTES={admin:"espace-admin",animateur:"espace-animateur",tv:"espace-tv",jouer:"espace-participant",participant:"espace-participant",accueil:"accueil"};
+const ROUTES={admin:"espace-admin",animateur:"espace-animateur",tv:"espace-tv",jouer:"espace-participant",participant:"espace-participant",compte:"espace-compte",accueil:"accueil"};
 const montrer=id=>{for(const sec of document.querySelectorAll("main > section"))sec.hidden=sec.id!==id;scrollTo(0,0)};
 window.ARENA_ESPACE=montrer;
 document.querySelectorAll("[data-espace]").forEach(b=>b.onclick=()=>{
@@ -1884,6 +1939,91 @@ document.querySelector("#form-rejoindre").onsubmit=async e=>{
     afficher(rep.partie);suivre(code,afficher);
   }catch(err){etat.textContent="Serveur injoignable. Vérifiez que vous êtes sur le même réseau que l’animateur."}
 };
+})();
+</script>
+
+<script>
+// --- Espace utilisateur : comptes, connexion, tableau de bord ---
+(()=>{
+const etat=document.querySelector("#compte-etat");
+const post=async(url,corps)=>{const r=await fetch(url,{method:"POST",
+  headers:{"Content-Type":"application/json"},body:JSON.stringify(corps)});
+  return {ok:r.ok,rep:await r.json().catch(()=>({}))}};
+let moi=null;
+async function rafraichir(){
+  try{const r=await (await fetch("/api/compte/moi")).json();
+    moi=r.utilisateur;
+    document.querySelector("#compte-proprietaire").hidden=!!r.proprietaireExiste;
+  }catch(e){moi=null}
+  const admin=moi&&moi.role==="administrateur";
+  const ba=document.querySelector("#bouton-admin");if(ba)ba.hidden=!admin;
+  const mt=document.querySelector("#modetest");if(mt)mt.hidden=!admin;
+  document.querySelector("#compte-tableau").hidden=!moi;
+  document.querySelector("#compte-formulaires").hidden=!!moi;
+  if(moi){
+    document.querySelector("#compte-bienvenue").textContent="Bienvenue, "+moi.nom+" !";
+    document.querySelector("#compte-role").textContent=admin
+      ?"👑 Vous êtes le propriétaire et administrateur de THE ARENA."
+      :"Compte utilisateur — vous pouvez ouvrir des sessions et diriger vos parties.";
+    document.querySelector("#profil-nom").value=moi.nom;
+    try{const s=await (await fetch("/api/compte/mes-sessions")).json();
+      const ul=document.querySelector("#compte-sessions");ul.replaceChildren();
+      (s.sessions||[]).forEach(x=>{const li=document.createElement("li");
+        li.textContent="Session "+x.code+" — "+x.jeu+" ("+x.niveau+"), "+x.participants+" participant(s), "+x.etat;
+        ul.append(li)});
+      if(!(s.sessions||[]).length)ul.innerHTML="<li>Aucune session pour l’instant.</li>";
+    }catch(e){}
+  }
+}
+window.ARENA_COMPTE=rafraichir;
+const ouvrir=()=>{if(moi)window.ARENA_ESPACE("espace-animateur");
+  else{window.ARENA_ESPACE("espace-compte");
+    etat.textContent="Connectez-vous ou créez un compte pour ouvrir une session Arena."}};
+document.querySelector("#accueil-ouvrir").onclick=ouvrir;
+document.querySelector("#compte-ouvrir").onclick=ouvrir;
+const montrerOublie=e=>{e.preventDefault();window.ARENA_ESPACE("espace-compte");
+  document.querySelector("#form-oublie").hidden=false};
+document.querySelector("#accueil-oublie").onclick=montrerOublie;
+document.querySelector("#lien-oublie").onclick=montrerOublie;
+document.querySelector("#form-connexion").onsubmit=async e=>{e.preventDefault();
+  const {ok,rep}=await post("/api/compte/connexion",{
+    identifiant:document.querySelector("#conn-identifiant").value,
+    motDePasse:document.querySelector("#conn-mdp").value});
+  etat.textContent=ok?"Connecté ! Bienvenue, "+rep.utilisateur.nom+".":(rep.erreur||"Connexion refusée.");
+  if(ok)rafraichir()};
+document.querySelector("#form-inscription").onsubmit=async e=>{e.preventDefault();
+  const {ok,rep}=await post("/api/compte/inscription",{
+    nom:document.querySelector("#ins-nom").value,
+    courriel:document.querySelector("#ins-courriel").value,
+    pseudo:document.querySelector("#ins-pseudo").value,
+    motDePasse:document.querySelector("#ins-mdp").value,
+    confirmation:document.querySelector("#ins-mdp2").value,
+    conditions:document.querySelector("#ins-conditions").checked});
+  etat.textContent=ok?rep.message:(rep.erreur||"Inscription refusée.");
+  if(ok)rafraichir()};
+document.querySelector("#form-proprietaire").onsubmit=async e=>{e.preventDefault();
+  const {ok,rep}=await post("/api/compte/proprietaire",{
+    nom:document.querySelector("#prop-nom").value,
+    courriel:document.querySelector("#prop-courriel").value,
+    pseudo:document.querySelector("#prop-pseudo").value,
+    motDePasse:document.querySelector("#prop-mdp").value,
+    confirmation:document.querySelector("#prop-mdp2").value});
+  etat.textContent=ok?rep.message:(rep.erreur||"Création refusée.");
+  if(ok)rafraichir()};
+document.querySelector("#form-oublie").onsubmit=async e=>{e.preventDefault();
+  const {rep}=await post("/api/compte/mot-de-passe-oublie",{
+    courriel:document.querySelector("#oublie-courriel").value});
+  etat.textContent=rep.message||""};
+document.querySelector("#form-profil").onsubmit=async e=>{e.preventDefault();
+  const {ok,rep}=await post("/api/compte/profil",{
+    nom:document.querySelector("#profil-nom").value,
+    motDePasseActuel:document.querySelector("#profil-actuel").value,
+    nouveauMotDePasse:document.querySelector("#profil-nouveau").value});
+  etat.textContent=ok?"Informations enregistrées.":(rep.erreur||"Refusé.");
+  if(ok)rafraichir()};
+document.querySelector("#compte-deconnexion").onclick=async()=>{
+  await post("/api/compte/deconnexion",{});etat.textContent="Vous êtes déconnecté.";rafraichir()};
+rafraichir();
 })();
 </script>
 </body></html>
