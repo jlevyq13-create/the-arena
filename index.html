@@ -77,6 +77,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <h2>🎤 Espace animateur</h2>
 <p>Centre de commande : créez la partie, les participants rejoignent avec le code ou le QR code, vous gardez le contrôle.</p>
 <form id="form-anim"><label for="anim-jeu">Jeu</label><select id="anim-jeu"></select>
+<div id="anim-regles" style="border:2px solid #f4c65d;border-radius:12px;padding:12px;margin:10px 0;text-align:left"></div>
 <label for="anim-niveau">Niveau</label><select id="anim-niveau"><option>Facile</option><option>Intermédiaire</option><option>Expert</option></select>
 <label for="anim-manches">Nombre de manches</label><input id="anim-manches" type="number" min="1" max="20" value="3">
 <label for="anim-chaises">Mon Correspondant — noms écrits sur les chaises (un par ligne, visibles de tous)</label>
@@ -1148,6 +1149,42 @@ function suivre(code,afficher){
   source.onmessage=e=>{try{afficher(JSON.parse(e.data))}catch(err){}};
   return source;
 }
+
+const REGLES={
+"Mon Correspondant":`<h3>💌 Mon Correspondant — guide de l’animateur</h3>
+<p><b>But du jeu :</b> chaque participant est lié en secret à un correspondant. Il reçoit des indices écrits par ce correspondant et doit deviner de qui il s’agit.</p>
+<p><b>Avant de commencer (vous, l’animateur) :</b></p>
+<ol>
+<li>Il faut <b>au moins 5 participants</b>, chacun avec son téléphone.</li>
+<li>Écrivez un nom sur chaque chaise (un prénom ou un surnom différent par chaise).</li>
+<li>Dans le formulaire ci-dessous, écrivez ces mêmes noms dans la case « noms écrits sur les chaises », un par ligne.</li>
+<li>Créez la partie : un code et un QR code apparaissent. Montrez-les aux participants (ou sur la télévision).</li>
+<li>Chaque participant scanne le QR, puis entre <b>le nom écrit sur sa chaise</b>. Ce nom sera visible par tout le monde, c’est voulu : il sert à deviner.</li>
+<li>Quand tout le monde est dans la salle d’attente, touchez « Lancer la manche ».</li>
+</ol>
+<p><b>Déroulement (le système fait tout, vous n’avez rien à calculer) :</b></p>
+<ol>
+<li>Le système lie les correspondants <b>au hasard, en secret</b>. Ni vous ni les joueurs ne choisissez les paires.</li>
+<li>Si le nombre de joueurs est impair, une petite question désigne le <b>Grand Témoin</b>, qui pariera sur les paires au lieu de jouer.</li>
+<li>Il y a <b>5 tours d’indices</b>. À chaque tour, chaque participant écrit un indice sur lui-même (sans son nom, sans numéro, sans insulte), et reçoit l’indice de son correspondant sur son téléphone.</li>
+<li>Après chaque indice, le participant peut <b>verrouiller son choix</b> s’il croit avoir deviné, ou attendre l’indice suivant. Plus il verrouille tôt et juste, plus il gagne de points (100, 80, 60, 40, puis 20). Au 5e tour, tout le monde doit choisir.</li>
+<li>À la fin, les paires sont révélées sur tous les écrans avec ✓ ou ✗, et le classement se met à jour tout seul.</li>
+</ol>
+<p><b>Votre rôle pendant la partie :</b> lancer la manche, laisser les gens réfléchir, et relancer une nouvelle manche quand c’est terminé. Les scores sont calculés par le serveur.</p>`,
+"Les 13 Boules":`<h3>🔴 Les 13 Boules — règles</h3><p>Retourner les boules dans l’ordre 1 à 13. La boule 1 est toujours à la même place; les autres sont mélangées. Une seule erreur et la manche est perdue. 10 points par boule trouvée, +100 si les 13 sont trouvées.</p>`,
+"Le Trait impossible":`<h3>✏️ Le Trait impossible — règles</h3><p>Reproduire la figure d’un seul trait, sans lever le doigt ni repasser sur un segment. Temps : 60 s (Facile), 90 s (Intermédiaire), 120 s (Expert). On peut recommencer tant que le temps reste.</p>`,
+"Son Mystère":`<h3>🎧 Son Mystère — règles</h3><p>Trois épreuves d’écoute : le Son intrus, le Son caché et la Séquence sonore. Écouter, puis choisir la bonne réponse. Points : 50 / 75 / 100 selon le niveau. Les sons doivent d’abord être approuvés dans l’espace Administrateur.</p>`,
+"L’Espion":`<h3>🕵️ L’Espion — règles</h3><p>Au moins 3 participants. Tout le monde connaît le mot secret sauf l’espion, qui ne connaît que la catégorie. Indices, discussion, vote : démasquez l’espion sans révéler le mot.</p>`,
+"L’Œil de Lynx":`<h3>👁️ L’Œil de Lynx — règles</h3><p>Trois épreuves d’observation en rotation : trouver les différences, mémoriser une image, repérer l’intrus.</p>`,
+"Anneaux enchevêtrés":`<h3>⭕ Anneaux enchevêtrés — règles</h3><p>Tourner les anneaux pour défaire tous les liens. La perle blanche est libre; la perle de couleur attend l’anneau de sa couleur.</p>`,
+"Le Grand Défi des devinettes":`<h3>❓ Devinettes — règles</h3><p>Répondre à la devinette parmi les choix proposés, le plus vite possible : 100 points + bonus de rapidité.</p>`,
+"Réflexe":`<h3>🚗 Réflexe — règles</h3><p>Arrêter la voiture exactement sur la ligne cible avec le bouton STOP. Plus c’est précis, plus il y a de points. 60 secondes maximum.</p>`,
+"Le Défi des formes":`<h3>🔷 Le Défi des formes — règles</h3><p>Assembler les pièces dans la silhouette en 60 secondes, puis toucher Valider. Sans validation : 0 point !</p>`};
+(()=>{const zone=document.querySelector("#anim-regles"),sel=document.querySelector("#anim-jeu");
+ if(!zone||!sel)return;
+ const maj=()=>{zone.innerHTML=REGLES[sel.value]||""};
+ sel.addEventListener("change",maj);setTimeout(maj,0)})();
+
 const selJeu=document.querySelector("#anim-jeu");
 if(selJeu)JEUX.filter(([n,on])=>on&&ACTIFS[n]!==false).forEach(([n])=>{const o=document.createElement("option");o.textContent=n;selJeu.append(o)});
 let codeAnim=null,sourceAnim=null;
