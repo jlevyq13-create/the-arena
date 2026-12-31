@@ -20,7 +20,14 @@ li{list-style:none;padding:14px 0;border-bottom:1px solid #2c356b}ul{padding:0}
 li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 .code{font-size:clamp(2.6rem,15vw,4.5rem);letter-spacing:.12em;color:var(--turq);text-align:center;margin:12px 0}
 #etat{color:var(--turq);min-height:1.5em}[hidden]{display:none}
-.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g>*{background:var(--bloc);border-radius:12px;padding:8px;font-size:.9rem}.rond{width:30%;height:90px;border-radius:50%;margin-right:3%}select{width:100%;min-height:48px;background:var(--bloc);color:var(--texte);font:inherit;margin-top:6px}.dv{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dv div{border-radius:6px;padding:22px 10px;text-align:center;font-weight:600;font-size:1.25rem;min-height:110px}.q{font:800 1.5rem Unbounded,system-ui;color:var(--texte)}.anim>*{animation:pop .4s both}@keyframes pop{from{transform:scale(.85);opacity:0}}textarea{background:var(--bloc);color:var(--texte);font:inherit}.espaces{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}.espaces button{min-height:84px;margin:0;text-align:left;padding:14px}.espaces small{display:block;font-weight:400;color:var(--doux);margin-top:4px}.tv{text-align:center;padding:40px 10px}.tv h2{font-size:clamp(2rem,9vw,4rem)}@media (prefers-reduced-motion){.anim>*{animation:none}}</style></head><body><main>
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g>*{background:var(--bloc);border-radius:12px;padding:8px;font-size:.9rem}.rond{width:30%;height:90px;border-radius:50%;margin-right:3%}select{width:100%;min-height:48px;background:var(--bloc);color:var(--texte);font:inherit;margin-top:6px}.dv{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dv div{border-radius:6px;padding:22px 10px;text-align:center;font-weight:600;font-size:1.25rem;min-height:110px}.q{font:800 1.5rem Unbounded,system-ui;color:var(--texte)}.anim>*{animation:pop .4s both}@keyframes pop{from{transform:scale(.85);opacity:0}}textarea{background:var(--bloc);color:var(--texte);font:inherit}.espaces{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}.espaces button{min-height:84px;margin:0;text-align:left;padding:14px}.espaces small{display:block;font-weight:400;color:var(--doux);margin-top:4px}.tv{text-align:center;padding:40px 10px}.tv h2{font-size:clamp(2rem,9vw,4rem)}@media (prefers-reduced-motion){.anim>*{animation:none}}</style></head><body>
+<button id="menu-bouton" aria-label="Ouvrir le menu des jeux" style="position:fixed;top:14px;left:14px;width:54px;height:54px;min-height:54px;border-radius:14px;font-size:1.6rem;z-index:60;margin:0">☰</button>
+<nav id="menu-jeux" hidden style="position:fixed;top:0;left:0;height:100%;width:min(320px,86vw);background:#121839;z-index:59;padding:84px 16px 24px;overflow:auto;box-shadow:8px 0 30px rgba(0,0,0,.5)">
+<h2 style="margin-top:0">🎮 Choisir un jeu</h2>
+<p>Choisissez un jeu : il s’ouvrira dans l’espace Animateur, avec ses règles et les étapes pour créer la partie.</p>
+<div id="menu-liste"></div>
+</nav>
+<main>
 <section id="accueil">
 <div class="arene"><h1>THE ARENA</h1><p>Observe, écoute, réfléchis, joue !</p></div>
 <h2>Choisissez votre espace</h2>
@@ -32,7 +39,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 </div>
 <button id="modetest" class="sec">MODE TEST (administrateur)</button>
 <button id="rep">Tester le jeu maintenant, sans inscrits</button>
-<button class="sec" data-vue="creer">Répétition Mon Correspondant (joueurs simulés)</button><h2>Catalogue des jeux, par catégorie</h2><p>Chaque jeu est jouable dès maintenant en mode test, avec des joueurs simulés.</p><ul id="jeux"></ul>
+<button class="sec" data-vue="creer">Répétition Mon Correspondant (joueurs simulés)</button><p style="text-align:center">Touchez le menu <b>☰</b> en haut à gauche pour choisir un jeu.</p><ul id="jeux" hidden></ul>
 <div id="bloc" hidden><h2>Mes parties</h2><div id="parties"></div></div>
 </section>
 <section id="creer" hidden>
@@ -1199,6 +1206,34 @@ const REGLES={
    speechSynthesis.speak(u)};
   zone.prepend(b)};
  sel.addEventListener("change",maj);setTimeout(maj,0)})();
+
+
+(()=>{const bouton=document.querySelector("#menu-bouton"),nav=document.querySelector("#menu-jeux"),
+ liste=document.querySelector("#menu-liste");
+ if(!bouton||!nav||!liste)return;
+ bouton.onclick=()=>{nav.hidden=!nav.hidden;
+  bouton.textContent=nav.hidden?"☰":"✕";
+  bouton.setAttribute("aria-label",nav.hidden?"Ouvrir le menu des jeux":"Fermer le menu des jeux")};
+ const remplir=()=>{
+  liste.replaceChildren();
+  const jeux=(typeof JEUX!=="undefined"?JEUX:[]).filter(([n,on])=>on&&ACTIFS[n]!==false);
+  jeux.forEach(([nom,,cat])=>{
+   const b=document.createElement("button");b.className="sec";
+   b.innerHTML="";b.textContent=nom;
+   const petit=document.createElement("small");petit.textContent=cat;
+   petit.style.cssText="display:block;font-weight:400;color:#a9b0da";
+   b.append(petit);
+   b.onclick=()=>{
+    nav.hidden=true;bouton.textContent="☰";
+    if(window.ARENA_ESPACE)window.ARENA_ESPACE("espace-animateur");
+    const sel=document.querySelector("#anim-jeu");
+    if(sel){sel.value=nom;sel.dispatchEvent(new Event("change"))}
+    scrollTo(0,0)};
+   liste.append(b)})};
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",remplir);
+ else remplir();
+ setTimeout(remplir,300);
+})();
 
 const selJeu=document.querySelector("#anim-jeu");
 if(selJeu)JEUX.filter(([n,on])=>on&&ACTIFS[n]!==false).forEach(([n])=>{const o=document.createElement("option");o.textContent=n;selJeu.append(o)});
