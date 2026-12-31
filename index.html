@@ -83,10 +83,14 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <button class="sec" data-espace="accueil">Retour à l’accueil</button>
 <h2>🎤 Espace animateur</h2>
 <p>Centre de commande : créez la partie, les participants rejoignent avec le code ou le QR code, vous gardez le contrôle.</p>
+<div style="border:2px solid #3fe0d0;border-radius:12px;padding:12px;margin:10px 0;text-align:left">
+<p style="margin:4px 0"><b>🏟️ La SESSION Arena</b> = toute la soirée, une pléiade de jeux. Un seul code, un seul QR : tout le monde entre une fois et reste connecté.</p>
+<p style="margin:4px 0"><b>🎮 Une PARTIE</b> = un seul jeu (ex. : une partie de L’Œil de Lynx). L’animateur la choisit dans le menu ☰.</p>
+<p style="margin:4px 0"><b>🔁 Une MANCHE</b> = un tour à l’intérieur de cette partie (ex. : manche 2 sur 3). L’animateur lance les manches une par une.</p></div>
 <form id="form-anim"><label for="anim-jeu">Jeu</label><select id="anim-jeu"></select>
 <div id="anim-regles" style="border:2px solid #f4c65d;border-radius:12px;padding:12px;margin:10px 0;text-align:left"></div>
 <label for="anim-niveau">Niveau</label><select id="anim-niveau"><option>Facile</option><option>Intermédiaire</option><option>Expert</option></select>
-<label for="anim-manches">Nombre de manches</label><input id="anim-manches" type="number" min="1" max="20" value="3">
+<label for="anim-manches">Nombre de manches dans cette partie (un seul jeu)</label><input id="anim-manches" type="number" min="1" max="20" value="3">
 <label for="anim-chaises">Mon Correspondant — noms écrits sur les chaises (un par ligne, visibles de tous)</label>
 <textarea id="anim-chaises" rows="4" placeholder="Ex. :&#10;Nadia&#10;Marc&#10;Lina&#10;Paul&#10;Sofia"></textarea>
 <label for="anim-son-epreuve">Son Mystère — épreuve</label>
@@ -96,7 +100,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <input id="anim-son-temps" type="number" min="20" max="300" value="60">
 <label for="anim-trait-figure">Le Trait impossible — figure (0 = au hasard dans le niveau)</label>
 <select id="anim-trait-figure"><option value="0">Au hasard dans le niveau choisi</option></select>
-<button>Créer la partie</button></form>
+<button>Ouvrir la session Arena</button></form>
 <div id="anim-partie" hidden>
 <h3 id="anim-titre"></h3><div class="code" id="anim-code"></div>
 <div id="anim-qr" style="text-align:center"></div>
@@ -109,14 +113,14 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <button id="anim-clore" class="sec">Clore la manche et révéler</button>
 <button id="anim-changer-jeu">🔄 Changer de jeu (même code — personne ne rescanne)</button>
 <p>Choisissez le nouveau jeu dans le menu ☰ ou dans le formulaire ci-dessus, puis touchez ce bouton. Les participants restent connectés, leurs points sont conservés.</p>
-<button id="anim-terminer" class="sec">Terminer la partie</button>
+<button id="anim-terminer" class="sec">Terminer la session Arena</button>
 </div>
 <button class="sec" id="anim-test">Tester avec des joueurs simulés</button>
 </section>
 <section id="espace-tv" hidden>
 <div class="tv"><h2>THE ARENA</h2><p>Observe, écoute, réfléchis, joue !</p>
 <div id="tv-partie"><p>En attente d’une partie… L’animateur crée la partie, puis entrez son code ici une seule fois.</p>
-<form id="form-tv"><label for="tv-code">Code de la partie</label><input id="tv-code" inputmode="numeric" placeholder="Ex. : 123456"><button>Afficher la partie</button></form></div>
+<form id="form-tv"><label for="tv-code">Code de la session Arena</label><input id="tv-code" inputmode="numeric" placeholder="Ex. : 123456"><button>Afficher la session</button></form></div>
 <div id="tv-live" hidden><h3 id="tv-jeu"></h3><div class="code" id="tv-code-affiche"></div>
 <div id="tv-qr" style="text-align:center"></div><p id="tv-etat"></p>
 <div id="tv-manche"></div><h3>Classement</h3><ul id="tv-joueurs"></ul></div></div>
@@ -124,8 +128,8 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 </section>
 <section id="espace-participant" hidden>
 <button class="sec" data-espace="accueil">Retour à l’accueil</button>
-<h2>📱 Rejoindre une partie</h2>
-<form id="form-rejoindre"><label for="code-partie">Code de la partie</label>
+<h2>📱 Rejoindre la session Arena</h2>
+<form id="form-rejoindre"><label for="code-partie">Code de la session Arena</label>
 <input id="code-partie" inputmode="numeric" autocomplete="off" placeholder="Ex. : 123456">
 <label for="prenom" id="label-prenom">Votre prénom ou pseudonyme</label>
 <input id="prenom" maxlength="24" autocomplete="name" placeholder="Ex. : Léa" list="chaises-libres">
@@ -1242,6 +1246,13 @@ const REGLES={
 const selJeu=document.querySelector("#anim-jeu");
 if(selJeu){const o0=document.createElement("option");o0.value="";o0.textContent="🏟️ Salle d’attente Arena (aucun jeu pour l’instant)";selJeu.append(o0);
 JEUX.filter(([n,on])=>on&&ACTIFS[n]!==false).forEach(([n])=>{const o=document.createElement("option");o.textContent=n;selJeu.append(o)})}
+
+function libelleSession(p){
+  if(!p.jeu||p.jeu.includes("Salle d’attente"))
+    return "🏟️ Session Arena — salle d’attente (aucune partie en cours)";
+  return "🏟️ Session Arena · 🎮 Partie : "+p.jeu+" ("+p.niveau+") · 🔁 Manche "+
+    Math.max(1,p.manche)+"/"+p.manches;
+}
 let codeAnim=null,sourceAnim=null;
 const formAnim=document.querySelector("#form-anim");
 if(formAnim)formAnim.onsubmit=async e=>{e.preventDefault();
@@ -1250,9 +1261,11 @@ if(formAnim)formAnim.onsubmit=async e=>{e.preventDefault();
     chaises:selJeu.value==="Mon Correspondant"?document.querySelector("#anim-chaises").value.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean):[]})});
   const partie=await r.json();codeAnim=partie.code;window.__arenaCode=partie.code;
   document.querySelector("#anim-partie").hidden=false;
-  const afficher=p=>{partieAnim=p;document.querySelector("#anim-titre").textContent=p.jeu+" — "+p.niveau;
+  const afficher=p=>{partieAnim=p;document.querySelector("#anim-titre").textContent=libelleSession(p);
     document.querySelector("#anim-code").textContent=p.code;
-    document.querySelector("#anim-etat").textContent=ETATS[p.etat]+" · Manche "+p.manche+"/"+p.manches;
+    document.querySelector("#anim-etat").textContent=(p.etat==="attente"||!p.manche)
+      ?"Session ouverte — choisissez une partie (un jeu) dans le menu ☰, puis lancez la manche 1."
+      :ETATS[p.etat];
     remplirJoueurs("#anim-joueurs",p,true);zoneManche("#anim-manche-zone",p,"animateur")};
   afficher(partie);window.ARENA_QR(partie.code,"#anim-qr",null);
   if(sourceAnim)sourceAnim.close();sourceAnim=suivre(partie.code,afficher);
@@ -1782,10 +1795,21 @@ const formTv=document.querySelector("#form-tv");
 function afficherTv(code){
   document.querySelector("#tv-partie").hidden=true;document.querySelector("#tv-live").hidden=false;
   window.ARENA_QR(code,"#tv-qr",null);
-  const afficher=p=>{document.querySelector("#tv-jeu").textContent=p.jeu+" — "+p.niveau;
-    document.querySelector("#tv-code-affiche").textContent=p.code;
-    document.querySelector("#tv-etat").textContent=ETATS[p.etat]+" · Manche "+p.manche+"/"+p.manches;
-    remplirJoueurs("#tv-joueurs",p,false);zoneManche("#tv-manche",p,"tv")};
+  const afficher=p=>{document.querySelector("#tv-jeu").textContent=libelleSession(p);
+    const enAttente=(p.etat==="attente"||p.etat==="creation"||p.etat==="terminee"||!p.manche);
+    // Nettoyage de l’écran central : entre deux parties, l’ancien jeu
+    // disparaît; il reste le classement et le prochain jeu. Le code et le
+    // QR ne s’affichent qu’en attente, pour les nouveaux arrivants.
+    document.querySelector("#tv-code-affiche").textContent=enAttente?p.code:"";
+    document.querySelector("#tv-qr").style.display=enAttente?"":"none";
+    document.querySelector("#tv-etat").textContent=enAttente
+      ?((p.jeu&&!p.jeu.includes("Salle d’attente"))
+        ?"Prochaine partie : "+p.jeu+" — l’animateur va la lancer !"
+        :"Bienvenue dans THE ARENA ! Scannez le QR pour entrer dans la session.")
+      :ETATS[p.etat];
+    remplirJoueurs("#tv-joueurs",p,false);
+    if(enAttente)document.querySelector("#tv-manche").innerHTML="";
+    else zoneManche("#tv-manche",p,"tv")};
   fetch("/api/parties/"+code).then(r=>r.json()).then(p=>{if(!p.erreur)afficher(p)});
   if(sourceTv)sourceTv.close();sourceTv=suivre(code,afficher);
 }
@@ -1854,7 +1878,7 @@ document.querySelector("#form-rejoindre").onsubmit=async e=>{
         const zm=document.querySelector("#participant-manche");if(zm)zm.innerHTML="";
         window.__resultatLynx=null;
       }
-      document.querySelector("#participant-jeu").textContent=p.jeu+" — "+p.niveau;
+      document.querySelector("#participant-jeu").textContent=libelleSession(p);
       document.querySelector("#participant-etat").textContent=ETATS[p.etat]+" · Manche "+p.manche+"/"+p.manches;
       remplirJoueurs("#participant-joueurs",p,false);zoneManche("#participant-manche",p,"participant")};
     afficher(rep.partie);suivre(code,afficher);
