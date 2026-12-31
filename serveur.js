@@ -168,7 +168,7 @@ function avancerEspion(p) {
   }
 }
 const LYNX_F = "🍎 🍌 🍇 🚗 ⚽ 📘 🎩 🐶 🐱 🌻 🔑 🎈".split(" ");
-const LYNX_NIV = [{ c: 5, l: 5, d: 5, o: 9, vue: 15 }, { c: 6, l: 6, d: 7, o: 14, vue: 12 }, { c: 6, l: 7, d: 10, o: 20, vue: 10 }]; // mémorisation : au moins 10 s (règle de Jean)
+const LYNX_NIV = [{ c: 5, l: 5, d: 5, o: 9, vue: 15 }, { c: 6, l: 6, d: 5, o: 14, vue: 12 }, { c: 6, l: 7, d: 5, o: 20, vue: 10 }]; // mémorisation : au moins 10 s; Différences : exactement 5 changements, jamais plus (règles de Jean)
 const LYNX_INTRUS = [[["😀","😃"],["🕐","🕑"],["🌕","🌖"]],[["😃","😄"],["🕒","🕞"],["😐","😑"]],[["😄","😁"],["🕙","🕥"],["🌗","🌘"]]];
 const melange = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
 function genererLynx(p) {
