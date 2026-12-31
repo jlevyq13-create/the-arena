@@ -93,6 +93,13 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <h3 id="compte-bienvenue"></h3>
 <p id="compte-role"></p>
 <button id="compte-ouvrir">🎮 OUVRIR UNE SESSION</button>
+<h3>Mes espaces</h3>
+<div class="espaces">
+<button class="sec" id="compte-admin" hidden data-espace="admin">🛠️ Administrateur<small>Gérer la plateforme et les contenus</small></button>
+<button class="sec" data-espace="animateur">🎤 Animateur<small>Créer et diriger les parties</small></button>
+<button class="sec" data-espace="tv">📺 Télévision<small>Écran public, visible de loin</small></button>
+<button class="sec" data-espace="participant">📱 Participant<small>Rejoindre avec un code</small></button>
+</div>
 <p>Choisissez ensuite votre partie dans le menu ☰, le niveau de difficulté et le nombre de manches, puis lancez la manche 1. Vos participants entrent avec le code ou le QR, une seule fois pour toute la session.</p>
 <h3>Mes sessions</h3><ul id="compte-sessions"></ul>
 <h3>Mes informations</h3>
@@ -1959,9 +1966,10 @@ async function rafraichir(){
     document.querySelector("#compte-proprietaire").hidden=!!r.proprietaireExiste;
   }catch(e){moi=null}
   const admin=moi&&moi.role==="administrateur";
-  const ae=document.querySelector("#accueil-espaces");if(ae)ae.hidden=!moi;
+  const ae=document.querySelector("#accueil-espaces");if(ae)ae.hidden=true; // premier écran : toujours seulement les trois liens
   const mb=document.querySelector("#menu-bouton");if(mb&&!window.__arenaParticipant)mb.hidden=!moi;
   const ba=document.querySelector("#bouton-admin");if(ba)ba.hidden=!admin;
+  const ca=document.querySelector("#compte-admin");if(ca)ca.hidden=!admin;
   const mt=document.querySelector("#modetest");if(mt)mt.hidden=!admin;
   document.querySelector("#compte-tableau").hidden=!moi;
   document.querySelector("#compte-formulaires").hidden=!!moi;
