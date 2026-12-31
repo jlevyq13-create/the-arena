@@ -1783,8 +1783,18 @@ document.querySelector("#form-rejoindre").onsubmit=async e=>{
     if(!r.ok){etat.textContent=rep.erreur||"Impossible de rejoindre. Vérifiez le code.";return}
     try{localStorage.setItem("arena-participant",JSON.stringify({code,prenom}))}catch(err){}
     etat.textContent="Bienvenue "+prenom+" ! Vous êtes dans la salle d’attente.";moiParticipant=rep.participant.id;codeParticipant=code;
-    document.querySelector("#participant-live").hidden=false;
-    const afficher=p=>{document.querySelector("#participant-jeu").textContent=p.jeu+" — "+p.niveau;
+    // Écran participant épuré : après avoir rejoint, tous les liens disparaissent.
+    document.querySelector("#form-rejoindre").hidden=true;
+    const secP=document.querySelector("#espace-participant");
+    secP.querySelectorAll(":scope > button, :scope > h2").forEach(el=>el.hidden=true);
+    const mb=document.querySelector("#menu-bouton"),mn=document.querySelector("#menu-jeux");
+    if(mb)mb.hidden=true;if(mn)mn.hidden=true;
+    etat.style.cssText="text-align:center;font-size:1.4rem;font-weight:600;margin-top:18vh";
+    const afficher=p=>{
+      const enAttente=(p.etat==="attente"||p.etat==="creation"||!p.manche);
+      document.querySelector("#participant-live").hidden=enAttente;
+      etat.hidden=!enAttente;
+      document.querySelector("#participant-jeu").textContent=p.jeu+" — "+p.niveau;
       document.querySelector("#participant-etat").textContent=ETATS[p.etat]+" · Manche "+p.manche+"/"+p.manches;
       remplirJoueurs("#participant-joueurs",p,false);zoneManche("#participant-manche",p,"participant")};
     afficher(rep.partie);suivre(code,afficher);
