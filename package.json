@@ -1,1 +1,13 @@
-{"description":"THE ARENA — plateforme de jeux de groupe en salle : déduction, observation, écoute, logique, puzzles et quiz.","main":"serveur.js","name":"the-arena","private":true,"scripts":{"start":"node serveur.js"},"version":"1.0.0"}
+{
+  "description": "THE ARENA — plateforme de jeux de groupe en salle : déduction, observation, écoute, logique, puzzles et quiz. Stockage local par fichiers, ou Postgres durable via DATABASE_URL.",
+  "main": "serveur.js",
+  "name": "the-arena",
+  "private": true,
+  "scripts": {
+    "start": "node serveur.js"
+  },
+  "version": "1.0.0",
+  "dependencies": {
+    "pg": "^8.13.1"
+  }
+}

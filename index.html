@@ -24,7 +24,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <button id="menu-bouton" aria-label="Ouvrir le menu des jeux" style="position:fixed;top:14px;left:14px;width:54px;height:54px;min-height:54px;border-radius:14px;font-size:1.6rem;z-index:60;margin:0">☰</button>
 <nav id="menu-jeux" hidden style="position:fixed;top:0;left:0;height:100%;width:min(320px,86vw);background:#121839;z-index:59;padding:84px 16px 24px;overflow:auto;box-shadow:8px 0 30px rgba(0,0,0,.5)">
 <h2 style="margin-top:0">🎮 Choisir un jeu</h2>
-<p>Choisissez un jeu : il s’ouvrira dans l’espace Animateur, avec ses règles et les étapes pour créer la partie.</p>
+<p>Choisissez un jeu pour la prochaine partie.</p>
 <div id="menu-liste"></div>
 </nav>
 <main>
@@ -69,21 +69,19 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <button class="sec" id="admin-devinettes">Gérer les devinettes</button>
 <button class="sec" id="admin-test">Mode test et simulateur de participants</button>
 <h3>Tableau de bord</h3><div id="admin-stats" class="g"></div>
-<h3>Activation des jeux</h3><p>Un jeu désactivé disparaît des choix offerts aux participants. Le changement s’applique au rechargement de l’accueil.</p>
-<div id="admin-jeux"></div>
-<h3>🎧 Son Mystère — bibliothèque de sons</h3>
+<details style="margin:10px 0"><summary style="cursor:pointer;color:#f4c65d;font-weight:700">🎮 Activation des jeux</summary><p>Un jeu désactivé disparaît des choix offerts aux participants. Le changement s’applique au rechargement de l’accueil.</p>
+<div id="admin-jeux"></div></details>
+<details style="margin:10px 0"><summary style="cursor:pointer;color:#f4c65d;font-weight:700">🎧 Son Mystère — bibliothèque de sons (à valider)</summary>
 <p>Aucun son n’entre dans les parties sans votre approbation. Écoutez chaque son, puis APPROUVER ou REFUSER. Les sons intégrés sont synthétisés localement (aucun fichier externe, fonctionnent sans Internet); vous pouvez aussi ajouter vos propres enregistrements par adresse audio, à valider de la même façon.</p>
-<div id="admin-sons"></div>
-<h3>🔴 Les 13 Boules — couleur des boules</h3>
+<div id="admin-sons"></div></details>
+<details style="margin:10px 0"><summary style="cursor:pointer;color:#f4c65d;font-weight:700">🔴 Les 13 Boules — couleur des boules</summary>
 <p>Toutes les boules ont la même couleur au verso. Choisissez-la ici; elle est sauvegardée sur cet appareil et envoyée aux téléphones quand l’animateur lance une manche depuis cet appareil.</p>
-<input type="color" id="admin-boules-couleur" value="#e63946">
-<h3>Catégories</h3><div id="admin-cats"></div>
-<h3>Ajouter un jeu ou un quiz</h3>
+<input type="color" id="admin-boules-couleur" value="#e63946"></details>
+<details style="margin:10px 0"><summary style="cursor:pointer;color:#f4c65d;font-weight:700">🗂️ Catégories et ajout de jeu ou de quiz</summary><div id="admin-cats"></div>
 <p>Le catalogue est extensible : ajoutez un jeu ici, il apparaît aussitôt au catalogue (statut « Bientôt » jusqu’à ce que son module soit branché).</p>
 <form id="form-jeu"><label for="jeu-nom">Nom du jeu</label><input id="jeu-nom" maxlength="40" placeholder="Ex. : Mémoire des couleurs">
 <label for="jeu-cat">Catégorie</label><input id="jeu-cat" maxlength="40" placeholder="Ex. : Observation, Quiz, Rapidité…">
-<button>Ajouter au catalogue</button></form><p id="etat-jeu" role="status"></p>
-<p>À venir : statistiques des parties et paramètres généraux.</p>
+<button>Ajouter au catalogue</button></form><p id="etat-jeu" role="status"></p></details>
 </section>
 
 <section id="espace-compte" hidden>
@@ -100,7 +98,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <button class="sec" data-espace="tv">📺 Télévision<small>Écran public, visible de loin</small></button>
 <button class="sec" data-espace="participant">📱 Participant<small>Rejoindre avec un code</small></button>
 </div>
-<p>Choisissez ensuite votre partie dans le menu ☰, le niveau de difficulté et le nombre de manches, puis lancez la manche 1. Vos participants entrent avec le code ou le QR, une seule fois pour toute la session.</p>
+<p>Ouvrez une session, inscrivez vos participants avec le code ou le QR, puis choisissez une partie dans le menu ☰.</p>
 <details style="margin:10px 0"><summary style="cursor:pointer;color:#f4c65d;font-weight:700">🗂️ Mes sessions</summary><ul id="compte-sessions"></ul></details>
 <details style="margin:10px 0"><summary style="cursor:pointer;color:#f4c65d;font-weight:700">👤 Mes informations</summary>
 <form id="form-profil"><label for="profil-nom">Nom et prénom</label><input id="profil-nom" maxlength="80">
@@ -157,40 +155,51 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <p id="compte-etat" role="status"></p>
 </section>
 <section id="espace-animateur" hidden>
-<button class="sec" data-espace="accueil">Retour à l’accueil</button>
-<h2>🎤 Espace animateur</h2>
-<p>Centre de commande : créez la partie, les participants rejoignent avec le code ou le QR code, vous gardez le contrôle.</p>
+<button class="sec" id="anim-retour" data-espace="accueil">Retour à l’accueil</button>
+<h2 id="anim-entete">🎤 Espace animateur</h2>
+<details id="anim-vocab" style="margin:10px 0"><summary style="cursor:pointer;color:#3fe0d0;font-weight:700">🏟️ Session · 🎮 Partie · 🔁 Manche — c’est quoi ?</summary>
 <div style="border:2px solid #3fe0d0;border-radius:12px;padding:12px;margin:10px 0;text-align:left">
 <p style="margin:4px 0"><b>🏟️ La SESSION Arena</b> = toute la soirée, une pléiade de jeux. Un seul code, un seul QR : tout le monde entre une fois et reste connecté.</p>
 <p style="margin:4px 0"><b>🎮 Une PARTIE</b> = un seul jeu (ex. : une partie de L’Œil de Lynx). L’animateur la choisit dans le menu ☰.</p>
-<p style="margin:4px 0"><b>🔁 Une MANCHE</b> = un tour à l’intérieur de cette partie (ex. : manche 2 sur 3). L’animateur lance les manches une par une.</p></div>
+<p style="margin:4px 0"><b>🔁 Une MANCHE</b> = un tour à l’intérieur de cette partie (ex. : manche 2 sur 3). L’animateur lance les manches une par une.</p></div></details>
 <form id="form-anim"><label for="anim-jeu">Jeu</label><select id="anim-jeu"></select>
 <div id="anim-regles" style="border:2px solid #f4c65d;border-radius:12px;padding:12px;margin:10px 0;text-align:left"></div>
 <label for="anim-niveau">Niveau</label><select id="anim-niveau"><option>Facile</option><option>Intermédiaire</option><option>Expert</option></select>
 <label for="anim-manches">Nombre de manches dans cette partie (un seul jeu)</label><input id="anim-manches" type="number" min="1" max="20" value="3">
-<label for="anim-chaises">Mon Correspondant — noms écrits sur les chaises (un par ligne, visibles de tous)</label>
-<textarea id="anim-chaises" rows="4" placeholder="Ex. :&#10;Nadia&#10;Marc&#10;Lina&#10;Paul&#10;Sofia"></textarea>
-<label for="anim-son-epreuve">Son Mystère — épreuve</label>
+<div id="anim-champ-chaises" hidden><label for="anim-chaises">Mon Correspondant — noms écrits sur les chaises (un par ligne, visibles de tous)</label>
+<textarea id="anim-chaises" rows="4" placeholder="Ex. :&#10;Nadia&#10;Marc&#10;Lina&#10;Paul&#10;Sofia"></textarea></div>
+<div id="anim-champ-son" hidden><label for="anim-son-epreuve">Son Mystère — épreuve</label>
 <select id="anim-son-epreuve"><option value="0">Les 3 épreuves en rotation</option><option value="1">Le Son intrus</option><option value="2">Le Son caché</option><option value="3">La Séquence sonore</option></select>
 <label><input type="checkbox" id="anim-son-ecoute2" checked> Son Mystère — autoriser une 2e écoute</label>
 <label for="anim-son-temps">Son Mystère — temps de réponse (secondes)</label>
-<input id="anim-son-temps" type="number" min="20" max="300" value="60">
-<label for="anim-trait-figure">Le Trait impossible — figure (0 = au hasard dans le niveau)</label>
-<select id="anim-trait-figure"><option value="0">Au hasard dans le niveau choisi</option></select>
+<input id="anim-son-temps" type="number" min="20" max="300" value="60"></div>
+<div id="anim-champ-trait" hidden><label for="anim-trait-figure">Le Trait impossible — figure</label>
+<select id="anim-trait-figure"><option value="0">Au hasard dans le niveau choisi</option></select></div>
 <button>Ouvrir la session Arena</button></form>
 <div id="anim-partie" hidden>
-<h3 id="anim-titre"></h3><div class="code" id="anim-code"></div>
+<div id="anim-inscription" style="text-align:center">
+<h3>📝 Inscription des participants</h3>
+<p>Invitez vos participants à scanner le QR code ou à entrer le code de la session. Ils entrent une seule fois pour toute la soirée.</p>
+<div class="code" id="anim-code"></div>
 <div id="anim-qr" style="text-align:center"></div>
+<h3>Participants inscrits</h3><ul id="anim-joueurs-inscription"></ul>
+<button id="anim-fermer-inscription">✅ Mettre fin à l’inscription</button>
+</div>
+<div id="anim-commande" hidden>
+<h3 id="anim-titre"></h3>
+<p id="anim-invitation" style="font-size:1.15rem;font-weight:600;color:#eef0ff"></p>
 <p id="anim-etat" role="status"></p>
-<h3>Participants connectés</h3><ul id="anim-joueurs"></ul>
-<div class="g"><button id="anim-demarrer">▶ Démarrer</button><button id="anim-pause" class="sec">⏸ Pause</button>
-<button id="anim-reprendre" class="sec">▶ Reprendre</button><button id="anim-manche" class="sec">Manche suivante</button></div>
+<h3>Participants</h3><ul id="anim-joueurs"></ul>
 <div id="anim-manche-zone"></div>
 <button id="anim-lancer-manche">🎯 Lancer la manche</button>
 <button id="anim-clore" class="sec">Clore la manche et révéler</button>
-<button id="anim-changer-jeu">🔄 Changer de jeu (même code — personne ne rescanne)</button>
-<p>Choisissez le nouveau jeu dans le menu ☰ ou dans le formulaire ci-dessus, puis touchez ce bouton. Les participants restent connectés, leurs points sont conservés.</p>
-<button id="anim-terminer" class="sec">Terminer la session Arena</button>
+<button id="anim-changer-jeu" class="sec">🔄 Changer de jeu (personne ne rescanne)</button>
+<button id="anim-rouvrir-inscription" class="sec">📝 Rouvrir l’inscription (revoir le code)</button>
+<details style="margin:10px 0"><summary style="cursor:pointer;color:#a9b0da;font-weight:700">Autres contrôles de la session</summary>
+<div class="g"><button id="anim-demarrer" class="sec">▶ Démarrer</button><button id="anim-pause" class="sec">⏸ Pause</button>
+<button id="anim-reprendre" class="sec">▶ Reprendre</button><button id="anim-manche" class="sec">Manche suivante</button></div>
+<button id="anim-terminer" class="sec">Terminer la session Arena</button></details>
+</div>
 </div>
 <button class="sec" id="anim-test">Tester avec des joueurs simulés</button>
 </section>
@@ -201,7 +210,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <div id="tv-live" hidden><h3 id="tv-jeu"></h3><div class="code" id="tv-code-affiche"></div>
 <div id="tv-qr" style="text-align:center"></div><p id="tv-etat"></p>
 <div id="tv-manche"></div><h3>Classement</h3><ul id="tv-joueurs"></ul></div></div>
-<button class="sec" data-espace="accueil">Retour à l’accueil</button>
+<button class="sec" id="tv-retour" data-espace="accueil">Retour à l’accueil</button>
 </section>
 <section id="espace-participant" hidden>
 <button class="sec" data-espace="accueil">Retour à l’accueil</button>
@@ -1274,6 +1283,10 @@ const REGLES={
 (()=>{const zone=document.querySelector("#anim-regles"),sel=document.querySelector("#anim-jeu");
  if(!zone||!sel)return;
  const maj=()=>{zone.innerHTML=REGLES[sel.value]||"";
+  const champ=(id,jeu)=>{const el=document.querySelector(id);if(el)el.hidden=sel.value!==jeu};
+  champ("#anim-champ-chaises","Mon Correspondant");
+  champ("#anim-champ-son","Son Mystère");
+  champ("#anim-champ-trait","Le Trait impossible");
   if(!REGLES[sel.value])return;
   const b=document.createElement("button");
   b.textContent="🔊 Écouter les règles";
@@ -1336,18 +1349,53 @@ if(formAnim)formAnim.onsubmit=async e=>{e.preventDefault();
   const r=await fetch("/api/parties",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({jeu:selJeu.value||"THE ARENA — Salle d’attente",niveau:document.querySelector("#anim-niveau").value,manches:document.querySelector("#anim-manches").value,
     chaises:selJeu.value==="Mon Correspondant"?document.querySelector("#anim-chaises").value.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean):[]})});
-  const partie=await r.json();codeAnim=partie.code;window.__arenaCode=partie.code;
+  const partie=await r.json();
+  if(!partie.code){alert(partie.erreur||"Impossible d’ouvrir la session. Connectez-vous à votre compte.");return}
+  codeAnim=partie.code;window.__arenaCode=partie.code;
   document.querySelector("#anim-partie").hidden=false;
-  const afficher=p=>{partieAnim=p;document.querySelector("#anim-titre").textContent=libelleSession(p);
-    document.querySelector("#anim-code").textContent=p.code;
+  const afficher=p=>{partieAnim=p;
+    const inscription=!!p.inscriptionOuverte;
+    window.__arenaInscriptionOuverte=inscription;
+    // Pendant l'inscription : écran SIMPLE — invitation, code, QR,
+    // participants qui arrivent, et le seul bouton « Mettre fin à
+    // l'inscription ». Formulaire, menu ☰ et autres liens disparaissent.
+    document.querySelector("#anim-inscription").hidden=!inscription;
+    document.querySelector("#anim-commande").hidden=inscription;
+    document.querySelector("#form-anim").hidden=inscription;
+    document.querySelector("#anim-retour").hidden=inscription;
+    document.querySelector("#anim-entete").hidden=inscription;
+    document.querySelector("#anim-vocab").hidden=inscription;
+    document.querySelector("#anim-test").hidden=inscription;
+    const mb=document.querySelector("#menu-bouton"),mn=document.querySelector("#menu-jeux");
+    if(mb)mb.hidden=inscription;if(mn&&inscription)mn.hidden=true;
+    if(inscription){
+      document.querySelector("#anim-code").textContent=p.code;
+      const qr=document.querySelector("#anim-qr");
+      if(qr.dataset.code!==p.code){qr.dataset.code=p.code;window.ARENA_QR(p.code,"#anim-qr",null)}
+      remplirJoueurs("#anim-joueurs-inscription",p,true);
+      return;
+    }
+    // Inscription terminée : le code et le QR DISPARAISSENT de l'écran.
+    document.querySelector("#anim-code").textContent="";
+    const qr=document.querySelector("#anim-qr");qr.innerHTML="";delete qr.dataset.code;
+    document.querySelector("#anim-titre").textContent=libelleSession(p);
+    const mancheActive=p.mancheEnCours&&!p.mancheEnCours.close;
+    document.querySelector("#anim-invitation").textContent=
+      p.etat==="terminee"?"🏁 Session terminée. Merci à tous !"
+      :mancheActive?""
+      :(p.jeu&&!p.jeu.includes("Salle d’attente"))
+        ?"✅ Inscription terminée — commencez la partie de "+p.jeu+" : lancez la manche 1, ou changez de jeu dans le menu ☰."
+        :"✅ Inscription terminée — commencez une partie : choisissez un jeu dans le menu ☰, puis lancez la manche 1.";
     document.querySelector("#anim-etat").textContent=(p.etat==="attente"||!p.manche)
-      ?"Session ouverte — choisissez une partie (un jeu) dans le menu ☰, puis lancez la manche 1."
+      ?"Les participants sont dans la salle d’attente, points conservés d’une partie à l’autre."
       :ETATS[p.etat];
+    document.querySelector("#anim-rouvrir-inscription").hidden=
+      p.etat==="terminee"||mancheActive;
     remplirJoueurs("#anim-joueurs",p,true);zoneManche("#anim-manche-zone",p,"animateur")};
-  afficher(partie);window.ARENA_QR(partie.code,"#anim-qr",null);
+  afficher(partie);
   if(sourceAnim)sourceAnim.close();sourceAnim=suivre(partie.code,afficher);
 };
-[["#anim-demarrer","demarrer"],["#anim-pause","pause"],["#anim-reprendre","reprendre"],["#anim-manche","manche"],["#anim-terminer","terminer"]]
+[["#anim-demarrer","demarrer"],["#anim-pause","pause"],["#anim-reprendre","reprendre"],["#anim-manche","manche"],["#anim-terminer","terminer"],["#anim-fermer-inscription","fermer-inscription"],["#anim-rouvrir-inscription","rouvrir-inscription"]]
 .forEach(([sel,action])=>{const b=document.querySelector(sel);if(b)b.onclick=()=>{if(codeAnim)
   fetch("/api/parties/"+codeAnim+"/controle",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action})})}});
 
@@ -1871,19 +1919,24 @@ let sourceTv=null;
 const formTv=document.querySelector("#form-tv");
 function afficherTv(code){
   document.querySelector("#tv-partie").hidden=true;document.querySelector("#tv-live").hidden=false;
-  window.ARENA_QR(code,"#tv-qr",null);
+  const retour=document.querySelector("#tv-retour");if(retour)retour.hidden=true;
   const afficher=p=>{document.querySelector("#tv-jeu").textContent=libelleSession(p);
+    const inscription=!!p.inscriptionOuverte;
     const enAttente=(p.etat==="attente"||p.etat==="creation"||p.etat==="terminee"||!p.manche);
-    // Nettoyage de l’écran central : entre deux parties, l’ancien jeu
-    // disparaît; il reste le classement et le prochain jeu. Le code et le
-    // QR ne s’affichent qu’en attente, pour les nouveaux arrivants.
-    document.querySelector("#tv-code-affiche").textContent=enAttente?p.code:"";
-    document.querySelector("#tv-qr").style.display=enAttente?"":"none";
-    document.querySelector("#tv-etat").textContent=enAttente
-      ?((p.jeu&&!p.jeu.includes("Salle d’attente"))
-        ?"Prochaine partie : "+p.jeu+" — l’animateur va la lancer !"
-        :"Bienvenue dans THE ARENA ! Scannez le QR pour entrer dans la session.")
-      :ETATS[p.etat];
+    // Code et QR sur l'écran principal SEULEMENT pendant l'inscription.
+    // Dès que l'animateur met fin à l'inscription, ils disparaissent.
+    document.querySelector("#tv-code-affiche").textContent=inscription?p.code:"";
+    const qr=document.querySelector("#tv-qr");
+    qr.style.display=inscription?"":"none";
+    if(inscription){if(qr.dataset.code!==p.code){qr.dataset.code=p.code;window.ARENA_QR(p.code,"#tv-qr",null)}}
+    else{qr.innerHTML="";delete qr.dataset.code}
+    document.querySelector("#tv-etat").textContent=inscription
+      ?"📝 Inscription en cours — scannez le QR ou entrez le code pour entrer dans la session !"
+      :enAttente
+        ?((p.jeu&&!p.jeu.includes("Salle d’attente"))
+          ?"Prochaine partie : "+p.jeu+" — l’animateur va la lancer !"
+          :"✅ Inscription terminée — la partie va commencer !")
+        :ETATS[p.etat];
     remplirJoueurs("#tv-joueurs",p,false);
     if(enAttente)document.querySelector("#tv-manche").innerHTML="";
     else zoneManche("#tv-manche",p,"tv")};

@@ -1,7 +1,13 @@
-// THE ARENA — serveur central, sans dépendance.
-// Sert la plateforme (4 espaces), gère les parties et la synchronisation
-// temps réel (événements serveur). Fonctionne sur Internet ou en Wi-Fi
-// local sans Internet : node serveur.js  →  http://localhost:3000
+// THE ARENA — serveur central.
+// Sert la plateforme (espaces admin, utilisateur, animateur, télévision,
+// participant), gère les sessions et la synchronisation temps réel
+// (événements serveur). Fonctionne sur Internet ou en Wi-Fi local sans
+// Internet : node serveur.js  →  http://localhost:3000
+// Stockage : fichiers data/*.json par défaut (mode local). Si la variable
+// d'environnement DATABASE_URL est présente (ex. Neon Postgres gratuit,
+// chaîne de connexion secrète définie dans les réglages de l'hébergeur,
+// jamais dans le code), comptes et sessions sont aussi sauvegardés dans
+// Postgres et survivent aux redéploiements sur disque éphémère.
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -28,6 +34,64 @@ let parties = {};
 try { parties = JSON.parse(fs.readFileSync(FICHIER_DONNEES, "utf8")) || {}; } catch (e) { parties = {}; }
 const auditeurs = {}; // code -> Set de réponses SSE
 
+// --- Stockage en dur optionnel : Postgres (Neon) via DATABASE_URL ---
+// Table simple clé/valeur JSONB : arena_etat(cle, valeur). Les clés sont
+// "parties" et "comptes". Écritures sérialisées (file de promesses) pour
+// éviter les courses. Sans DATABASE_URL : aucun changement, mode fichier
+// local / Wi-Fi sans Internet. Si la connexion échoue au démarrage, on
+// journalise et on continue en mode fichier SANS écrire dans la base
+// (pour ne jamais écraser des données durables avec un état vide).
+let poolPg = null;
+let stockageDurable = false;
+let fileEcritures = Promise.resolve();
+function ecrireDurable(cle, objet) {
+  if (!poolPg || !stockageDurable) return;
+  const texte = JSON.stringify(objet);
+  fileEcritures = fileEcritures.then(() =>
+    poolPg.query(
+      "INSERT INTO arena_etat (cle, valeur) VALUES ($1, $2::jsonb) " +
+      "ON CONFLICT (cle) DO UPDATE SET valeur = EXCLUDED.valeur",
+      [cle, texte])
+  ).catch(e => console.error("Sauvegarde Postgres (" + cle + ") impossible :", e.message));
+}
+async function chargerEtatDurable() {
+  const urlBase = process.env.DATABASE_URL;
+  if (!urlBase) { console.log("Stockage : fichiers locaux (DATABASE_URL absent)."); return; }
+  try {
+    const { Pool } = require("pg");
+    let ssl = { rejectUnauthorized: false }; // Neon exige TLS
+    try {
+      const hote = new URL(urlBase).hostname;
+      if (hote === "localhost" || hote === "127.0.0.1") ssl = false;
+    } catch (e) {}
+    poolPg = new Pool({ connectionString: urlBase, ssl, max: 4,
+      connectionTimeoutMillis: 10000 });
+    poolPg.on("error", e => console.error("Erreur Postgres :", e.message));
+    await poolPg.query("CREATE TABLE IF NOT EXISTS arena_etat (" +
+      "cle text PRIMARY KEY, valeur jsonb NOT NULL)");
+    const r = await poolPg.query("SELECT cle, valeur FROM arena_etat");
+    const lignes = {};
+    for (const ligne of r.rows) lignes[ligne.cle] = ligne.valeur;
+    if (lignes.parties && typeof lignes.parties === "object") parties = lignes.parties;
+    if (lignes.comptes && typeof lignes.comptes === "object") {
+      comptes = lignes.comptes;
+      if (!Array.isArray(comptes.utilisateurs)) comptes.utilisateurs = [];
+      if (!comptes.sessions) comptes.sessions = {};
+    }
+    stockageDurable = true;
+    // Amorçage : si la base est neuve, y déposer l'état actuel (fichiers).
+    if (!lignes.parties) ecrireDurable("parties", parties);
+    if (!lignes.comptes) ecrireDurable("comptes", comptes);
+    console.log("Stockage : Postgres durable (DATABASE_URL présent) — " +
+      Object.keys(parties).length + " session(s), " +
+      comptes.utilisateurs.length + " compte(s) chargés.");
+  } catch (e) {
+    console.error("Connexion Postgres impossible, mode fichier local :", e.message);
+    if (poolPg) { try { await poolPg.end(); } catch (e2) {} }
+    poolPg = null; stockageDurable = false;
+  }
+}
+
 function sauvegarder() {
   try {
     fs.mkdirSync(path.dirname(FICHIER_DONNEES), { recursive: true });
@@ -35,6 +99,7 @@ function sauvegarder() {
     fs.writeFileSync(tmp, JSON.stringify(parties));
     fs.renameSync(tmp, FICHIER_DONNEES);
   } catch (e) { console.error("Sauvegarde impossible :", e.message); }
+  ecrireDurable("parties", parties);
 }
 
 // --- Comptes utilisateurs et propriétaire (rôles distincts, côté serveur) ---
@@ -47,16 +112,19 @@ try { comptes = JSON.parse(fs.readFileSync(FICHIER_COMPTES, "utf8")) || comptes;
 if (!Array.isArray(comptes.utilisateurs)) comptes.utilisateurs = [];
 if (!comptes.sessions) comptes.sessions = {};
 function sauvegarderComptes() {
-  for (let essai = 0; essai < 3; essai++) {
+  let fichierOk = false;
+  for (let essai = 0; essai < 3 && !fichierOk; essai++) {
     try {
       fs.mkdirSync(path.dirname(FICHIER_COMPTES), { recursive: true });
       const tmp = FICHIER_COMPTES + ".tmp";
       fs.writeFileSync(tmp, JSON.stringify(comptes));
       fs.renameSync(tmp, FICHIER_COMPTES);
-      return true;
+      fichierOk = true;
     } catch (e) { console.error("Sauvegarde des comptes impossible :", e.message); }
   }
-  return false;
+  ecrireDurable("comptes", comptes);
+  // Succès si le fichier local ou la base durable a reçu l'état.
+  return fichierOk || stockageDurable;
 }
 function empreinte(motDePasse, sel) {
   return crypto.scryptSync(String(motDePasse), sel, 64).toString("hex");
@@ -112,7 +180,7 @@ function nouveauCompte(b, role) {
 // si aucun administrateur n’existe (ex. disque effacé par un redéploiement),
 // le compte propriétaire est recréé automatiquement avec ces informations.
 // Le mot de passe vit dans les réglages Render du propriétaire, jamais dans le code.
-(function amorcerProprietaire() {
+function amorcerProprietaire() {
   const { ARENA_PROPRIETAIRE_NOM: nom, ARENA_PROPRIETAIRE_COURRIEL: courriel,
     ARENA_PROPRIETAIRE_PSEUDO: pseudo, ARENA_PROPRIETAIRE_MOT_DE_PASSE: mdp } = process.env;
   if (!courriel || !pseudo || !mdp) return;
@@ -124,11 +192,17 @@ function nouveauCompte(b, role) {
     jetonVerification: null, jetonReinitialisation: null, creeLe: new Date().toISOString() });
   sauvegarderComptes();
   console.log("Compte propriétaire amorcé depuis les variables d’environnement.");
-})();
+}
 function vuePublique(p) {
   const v = {
     code: p.code, jeu: p.jeu, niveau: p.niveau, manches: p.manches,
     etat: p.etat, manche: p.manche, creeeLe: p.creeeLe,
+    // Inscription des participants : ouverte à l'ouverture de la session,
+    // fermée par l'animateur (« Mettre fin à l'inscription ») ou dès qu'une
+    // manche est lancée. Les écrans animateur/TV n'affichent le code et le
+    // QR que lorsque l'inscription est ouverte.
+    inscriptionOuverte: p.inscriptionOuverte !== false &&
+      !(p.mancheEnCours && !p.mancheEnCours.close) && p.etat !== "terminee",
     participants: p.participants.map(x => ({ id: x.id, prenom: x.prenom, points: x.points })),
     chaises: p.chaises || [],
     chaisesLibres: (p.chaises || []).filter(c =>
@@ -410,7 +484,7 @@ function corps(req) {
 }
 
 async function api(req, res, url) {
-  if (url === "/api/sante") return json(res, 200, { ok: true, app: "THE ARENA", espaces: ["admin", "animateur", "tv", "jouer"], demarreLe: DEMARRE_LE, parties: Object.keys(parties).length });
+  if (url === "/api/sante") return json(res, 200, { ok: true, app: "THE ARENA", espaces: ["admin", "animateur", "tv", "jouer"], demarreLe: DEMARRE_LE, parties: Object.keys(parties).length, stockage: stockageDurable ? "postgres-durable" : "fichier-local" });
 
 
   // --- Comptes ---
@@ -522,6 +596,7 @@ async function api(req, res, url) {
       niveau: ["Facile", "Intermédiaire", "Expert"].includes(b.niveau) ? b.niveau : "Facile",
       manches: Math.min(20, Math.max(1, parseInt(b.manches) || 3)),
       etat: "attente", manche: 0, creeeLe: new Date().toISOString(), participants: [], proprietaire: proprietaire.id,
+      inscriptionOuverte: true,
       // Mon Correspondant : noms déjà écrits sur les chaises, visibles de tous.
       chaises: [...new Set((Array.isArray(b.chaises) ? b.chaises : [])
         .map(x => String(x).trim().slice(0, 24)).filter(Boolean))].slice(0, 40),
@@ -542,7 +617,16 @@ async function api(req, res, url) {
     const b = await corps(req);
     const prenom = String(b.prenom || "").trim().slice(0, 24);
     if (!prenom) return json(res, 400, { erreur: "Entrez votre prénom ou pseudonyme." });
-    if (p.etat === "terminee") return json(res, 409, { erreur: "Cette partie est terminée." });
+    if (p.etat === "terminee") return json(res, 409, { erreur: "Cette session est terminée." });
+    // Inscription terminée par l'animateur : aucun NOUVEAU participant ne
+    // peut entrer. Un participant déjà inscrit qui se reconnecte avec le
+    // même appareil retrouve sa place et ses points.
+    const dejaInscrit = b.appareil &&
+      p.participants.some(x => x.appareil === b.appareil);
+    if (!dejaInscrit && (p.inscriptionOuverte === false ||
+        (p.mancheEnCours && !p.mancheEnCours.close)))
+      return json(res, 409, { erreur: "L’inscription à cette session est terminée. " +
+        "Demandez à l’animateur de rouvrir l’inscription pour vous laisser entrer." });
     // Mon Correspondant : on entre le nom écrit sur sa chaise, visible de tous.
     let nomChaise = prenom;
     if ((p.chaises || []).length) {
@@ -575,8 +659,19 @@ async function api(req, res, url) {
   }
   if (sous === "/controle" && req.method === "POST") {
     const b = await corps(req);
-    const transitions = { demarrer: "en-cours", pause: "pause", reprendre: "en-cours", terminer: "terminee", manche: null, clore: null, "changer-jeu": null };
+    const transitions = { demarrer: "en-cours", pause: "pause", reprendre: "en-cours", terminer: "terminee", manche: null, clore: null, "changer-jeu": null, "fermer-inscription": null, "rouvrir-inscription": null };
     if (!(b.action in transitions)) return json(res, 400, { erreur: "Action inconnue" });
+    if (b.action === "fermer-inscription") {
+      // Le code et le QR disparaissent des écrans animateur et télévision;
+      // plus aucun nouveau participant ne peut entrer.
+      p.inscriptionOuverte = false;
+    }
+    else if (b.action === "rouvrir-inscription") {
+      // Revenir au code pour inscrire d'autres personnes.
+      if (p.etat === "terminee") return json(res, 409, { erreur: "Cette session est terminée." });
+      p.inscriptionOuverte = true;
+      if (!p.mancheEnCours) p.etat = "attente";
+    }
     if (b.action === "changer-jeu") {
       // Même session Arena, même code : on change de jeu sans que personne
       // ait à rescanner. Participants et points de la soirée sont conservés.
@@ -590,9 +685,10 @@ async function api(req, res, url) {
     }
     else if (b.action === "clore") { cloreManche(p); }
     else if (b.action === "manche") { cloreManche(p); p.mancheEnCours = null; p.manche = Math.min(p.manches, p.manche + 1); p.etat = "en-cours"; }
-    else {
+    else if (b.action !== "fermer-inscription" && b.action !== "rouvrir-inscription") {
       p.etat = transitions[b.action];
       if (b.action === "demarrer" && p.manche === 0) p.manche = 1;
+      if (b.action === "demarrer" || b.action === "terminer") p.inscriptionOuverte = false;
     }
     sauvegarder(); diffuser(p.code);
     return json(res, 200, vuePublique(p));
@@ -752,6 +848,7 @@ async function api(req, res, url) {
     p.manche = Math.min(p.manches, p.manche + 1) || 1;
     if (p.manche === 0) p.manche = 1;
     p.etat = "en-cours";
+    p.inscriptionOuverte = false; // lancer une manche ferme l'inscription
     sauvegarder(); diffuser(p.code);
     return json(res, 200, vuePublique(p));
   }
@@ -1000,6 +1097,13 @@ const serveur = http.createServer((req, res) => {
   });
 });
 
-serveur.listen(PORT, () => {
-  console.log("THE ARENA est en ligne : http://localhost:" + PORT);
-});
+// Démarrage : charger l'état durable (Postgres si DATABASE_URL) AVANT
+// d'écouter, pour ne jamais répondre avec un état vide, puis amorcer le
+// compte propriétaire depuis les variables d'environnement.
+(async () => {
+  await chargerEtatDurable();
+  amorcerProprietaire();
+  serveur.listen(PORT, () => {
+    console.log("THE ARENA est en ligne : http://localhost:" + PORT);
+  });
+})();

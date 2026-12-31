@@ -76,3 +76,27 @@ redémarrage efface les parties en cours, et les participants reçoivent
 dernier déploiement et ne rien pousser sur GitHub pendant la partie, ou
 attacher un disque persistant et définir la variable `ARENA_DATA_DIR`
 vers son chemin (par exemple `/var/data`).
+
+## Stockage en dur (Neon Postgres) et inscription des participants
+
+Par défaut, comptes et sessions vivent dans `data/comptes.json` et
+`data/parties.json` (mode local / Wi-Fi sans Internet, aucun compte externe
+requis). Sur un hébergeur au disque éphémère (Render gratuit), définir la
+variable d'environnement **`DATABASE_URL`** avec la chaîne de connexion
+d'une base Postgres durable (par exemple Neon, plan gratuit) : le serveur
+crée alors la table `arena_etat(cle, valeur jsonb)`, y charge/sauvegarde
+comptes, sessions de connexion et sessions Arena, et les données survivent
+aux redéploiements. La chaîne de connexion est secrète : elle va uniquement
+dans les réglages de l'hébergeur, jamais dans le code ni dans GitHub.
+`/api/sante` indique le mode actif (`stockage: postgres-durable` ou
+`fichier-local`). Sans `DATABASE_URL`, ou si la base est injoignable au
+démarrage, le serveur continue en mode fichier local sans écraser la base.
+
+Inscription des participants : à l'ouverture d'une session, l'écran
+animateur est simple (invitation, code, QR, bouton « Mettre fin à
+l'inscription ») et la télévision montre aussi le code et le QR. Dès que
+l'animateur met fin à l'inscription, code et QR disparaissent des deux
+écrans, l'invitation à commencer une partie apparaît, et aucun nouveau
+participant ne peut entrer (refus côté serveur) jusqu'à ce que l'animateur
+rouvre l'inscription. Un participant déjà inscrit peut toujours se
+reconnecter avec le même appareil.
