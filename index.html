@@ -1831,12 +1831,29 @@ document.querySelector("#form-rejoindre").onsubmit=async e=>{
       +'<div style="font-family:Unbounded,system-ui,sans-serif;font-weight:800;font-size:1.9rem;letter-spacing:.04em;color:#f4c65d">THE ARENA</div>'
       +'<p style="font-size:1.45rem;font-weight:600;color:#eef0ff;margin:18px 0 6px">Bienvenue '+prenom.replace(/[<>&]/g,"")+' !</p>'
       +'<p style="color:#a9b0da;margin:0">Vous êtes dans la salle d’attente.<br>La partie commencera dès que l’animateur la lancera.</p>'
+      +'<p id="carte-points" style="font-size:1.5rem;font-weight:800;color:#f4c65d;margin:22px 0 4px"></p>'
+      +'<p id="carte-prochain" style="color:#eef0ff;margin:0"></p>'
       +'<div style="font-size:1.6rem;margin-top:20px;color:#3fe0d0" aria-hidden="true">● ● ●</div>';
     etat.append(carte);etat.style.cssText="";
     const afficher=p=>{
-      const enAttente=(p.etat==="attente"||p.etat==="creation"||!p.manche);
+      // Écran vierge entre les jeux : dès que l’animateur change de jeu (ou
+      // termine), l’ancien jeu disparaît du téléphone. Il ne reste que la
+      // carte d’attente avec les points accumulés et le prochain jeu.
+      const enAttente=(p.etat==="attente"||p.etat==="creation"||p.etat==="terminee"||!p.manche);
       document.querySelector("#participant-live").hidden=enAttente;
       etat.hidden=!enAttente;
+      if(enAttente){
+        const moi=(p.participants||[]).find(j=>j.id===moiParticipant);
+        const rang=moi?[...p.participants].sort((a,b)=>b.points-a.points).findIndex(j=>j.id===moiParticipant)+1:0;
+        const cp=document.querySelector("#carte-points");
+        if(cp)cp.textContent=moi?("⭐ "+moi.points+" points"+(rang?" · rang "+rang+"/"+p.participants.length:"")):"";
+        const cn=document.querySelector("#carte-prochain");
+        if(cn)cn.textContent=(p.jeu&&!p.jeu.includes("Salle d’attente"))
+          ?"Prochain jeu : "+p.jeu+" — l’animateur va le lancer, restez prêt !"
+          :"L’animateur choisira le prochain jeu…";
+        const zm=document.querySelector("#participant-manche");if(zm)zm.innerHTML="";
+        window.__resultatLynx=null;
+      }
       document.querySelector("#participant-jeu").textContent=p.jeu+" — "+p.niveau;
       document.querySelector("#participant-etat").textContent=ETATS[p.etat]+" · Manche "+p.manche+"/"+p.manches;
       remplirJoueurs("#participant-joueurs",p,false);zoneManche("#participant-manche",p,"participant")};
