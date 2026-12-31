@@ -106,6 +106,25 @@ function nouveauCompte(b, role) {
   if (!sauvegarderComptes()) { comptes.utilisateurs.pop(); return { erreur: "Sauvegarde impossible, réessayez." }; }
   return { utilisateur: u };
 }
+
+// Compte propriétaire permanent via variables d’environnement (Render) :
+// ARENA_PROPRIETAIRE_NOM, _COURRIEL, _PSEUDO, _MOT_DE_PASSE. Au démarrage,
+// si aucun administrateur n’existe (ex. disque effacé par un redéploiement),
+// le compte propriétaire est recréé automatiquement avec ces informations.
+// Le mot de passe vit dans les réglages Render du propriétaire, jamais dans le code.
+(function amorcerProprietaire() {
+  const { ARENA_PROPRIETAIRE_NOM: nom, ARENA_PROPRIETAIRE_COURRIEL: courriel,
+    ARENA_PROPRIETAIRE_PSEUDO: pseudo, ARENA_PROPRIETAIRE_MOT_DE_PASSE: mdp } = process.env;
+  if (!courriel || !pseudo || !mdp) return;
+  if (comptes.utilisateurs.some(u => u.role === "administrateur")) return;
+  const sel = crypto.randomBytes(16).toString("hex");
+  comptes.utilisateurs.push({ id: crypto.randomUUID(), nom: nom || "Propriétaire",
+    courriel: courriel.trim().toLowerCase(), pseudo: pseudo.trim(), role: "administrateur",
+    sel, empreinte: empreinte(mdp, sel), courrielVerifie: true,
+    jetonVerification: null, jetonReinitialisation: null, creeLe: new Date().toISOString() });
+  sauvegarderComptes();
+  console.log("Compte propriétaire amorcé depuis les variables d’environnement.");
+})();
 function vuePublique(p) {
   const v = {
     code: p.code, jeu: p.jeu, niveau: p.niveau, manches: p.manches,
