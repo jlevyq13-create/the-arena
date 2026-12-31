@@ -61,6 +61,9 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <h3>🎧 Son Mystère — bibliothèque de sons</h3>
 <p>Aucun son n’entre dans les parties sans votre approbation. Écoutez chaque son, puis APPROUVER ou REFUSER. Les sons intégrés sont synthétisés localement (aucun fichier externe, fonctionnent sans Internet); vous pouvez aussi ajouter vos propres enregistrements par adresse audio, à valider de la même façon.</p>
 <div id="admin-sons"></div>
+<h3>🔴 Les 13 Boules — couleur des boules</h3>
+<p>Toutes les boules ont la même couleur au verso. Choisissez-la ici; elle est sauvegardée sur cet appareil et envoyée aux téléphones quand l’animateur lance une manche depuis cet appareil.</p>
+<input type="color" id="admin-boules-couleur" value="#e63946">
 <h3>Catégories</h3><div id="admin-cats"></div>
 <h3>Ajouter un jeu ou un quiz</h3>
 <p>Le catalogue est extensible : ajoutez un jeu ici, il apparaît aussitôt au catalogue (statut « Bientôt » jusqu’à ce que son module soit branché).</p>
@@ -127,7 +130,7 @@ if(!window.claude)window.claude={use:async nom=>nom==="user"?{id:async()=>"local
  return{doc,get:async()=>({docs:Object.keys(localStorage).filter(k=>k.startsWith(pre)).map(k=>({id:k.slice(pre.length),data:()=>JSON.parse(localStorage.getItem(k))}))})}}}};
 </script>
 <script>
-const JEUX=[["Mon Correspondant",true,"Déduction et social"],["L’Œil de Lynx",true,"Observation"],["Son Mystère",true,"Écoute"],["L’Espion",true,"Déduction et bluff"],["Le Trait impossible",true,"Logique et tracé"],["Anneaux enchevêtrés",true,"Puzzle"],["Le Grand Défi des devinettes",true,"Quiz"],["Réflexe",true,"Rapidité"],["Le Défi des formes",true,"Puzzle spatial"]];
+const JEUX=[["Mon Correspondant",true,"Déduction et social"],["L’Œil de Lynx",true,"Observation"],["Son Mystère",true,"Écoute"],["L’Espion",true,"Déduction et bluff"],["Le Trait impossible",true,"Logique et tracé"],["Anneaux enchevêtrés",true,"Puzzle"],["Le Grand Défi des devinettes",true,"Quiz"],["Réflexe",true,"Rapidité"],["Le Défi des formes",true,"Puzzle spatial"],["Les 13 Boules",true,"Mémoire et concentration"]];
 const $=s=>document.querySelector(s);let db=null,uid=null,parties=[],courante=null;
 const ACTIFS=(()=>{try{return JSON.parse(localStorage.getItem("arena-jeux-actifs"))||{}}catch(e){return{}}})();
 const JEUX_PERSO=(()=>{try{return JSON.parse(localStorage.getItem("arena-jeux-perso"))||[]}catch(e){return[]}})();
@@ -575,6 +578,52 @@ if(typeof module!=='undefined')module.exports=A;else window.ANNEAUX=A;
 })();
 </script><script>
 (()=>{
+const R={n:3},al=a=>a[Math.random()*a.length|0];
+const mel=a=>a.map(x=>[Math.random(),x]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
+function defi(S){S.dispos={};S.etats={};
+ for(const p of S.J){S.dispos[p.id]=[1,...mel([2,3,4,5,6,7,8,9,10,11,12,13])];
+  S.etats[p.id]={trouves:0,fini:false}}
+ S.phase="jeu"}
+const A={R,nom:"Les 13 Boules",
+reglages:[["n",[[3,"3 défis"],[5,"5 défis"]]]],
+debut(S){S.m=1;S.manches=0;S.deja=[];S.tot={};S.memes=1;defi(S)},
+duree:S=>S.phase==="corrige"?(S.J.some(p=>p.comp==="manuel")?1e9:5):300,
+attendus:S=>S.phase==="jeu"?S.J.filter(p=>!S.etats[p.id].fini).map(p=>p.id):[],
+ecran:S=>S.phase==="fin"?"Classement final":"🔴 Les 13 Boules · défi "+S.m+"/"+R.n+" · "+
+ S.J.map(p=>p.nom+" "+S.etats[p.id].trouves+"/13").join(" · "),
+image:S=>S.phase==="fin"?null:{t:S.phase==="corrige"?"Résultats : "+S.J.map(p=>p.nom+" "+S.etats[p.id].trouves+"/13").join(", "):"Cherchez 1, 2, 3… jusqu’à 13. La boule 1 est toujours à la première place !"},
+vue(S){const e=S.etats[1];if(S.phase!=="jeu"||e.fini)return{t:S.phase==="fin"?"Partie terminée":"Manche terminée pour vous : "+e.trouves+"/13"};
+ return{t:"Cherchez le numéro "+(e.trouves+1)+" ("+e.trouves+"/13)",
+  o:Array.from({length:13},(_,i)=>["flip:"+i,i===0?"🔴 Boule 1 (place fixe)":"🔴 Boule "+(i+1)])}},
+valide(S,i,v){const e=S.etats[i];if(e.fini)return true;
+ const pos=+String(v).replace("flip:",""),numero=S.dispos[i][pos];
+ if(numero===e.trouves+1){e.trouves++;if(e.trouves===13)e.fini=true}
+ else e.fini=true;
+ if(e.fini)S.quand[i]=S.age;
+ return e.fini},
+bot(S,p){const e=S.etats[p.id],dispo=S.dispos[p.id];
+ const chance={rapide:.55,lent:.35,erreurs:.15,retour:.4,coupure:.4}[p.comp]||.3;
+ if(e.trouves===0)return"flip:0";
+ const bonne=dispo.indexOf(e.trouves+1);
+ if(Math.random()<chance)return"flip:"+bonne;
+ const autres=dispo.map((n,i)=>i).filter(i=>i!==bonne);
+ return"flip:"+al(autres)},
+clore(S){if(S.phase==="jeu"){S.gains={};
+  for(const p of S.J){const e=S.etats[p.id];
+   const g=e.trouves*10+(e.trouves===13?100:0);S.gains[p.id]=g;
+   S.tot[p.id]=(S.tot[p.id]||0)+g;p.score+=g}
+  S.manches++;S.phase="corrige";return}
+ if(S.m<R.n){S.m++;defi(S)}else S.phase="fin"},
+tests(S){const e=b=>S.phase==="fin"?(b?"Réussi":"Échec"):"À vérifier";
+ return[["Tous les défis joués",e(S.manches===R.n)],
+  ["Boule 1 à la place fixe",Object.values(S.dispos).every(d=>d[0]===1)?"Réussi":"Échec"],
+  ["13 numéros sans doublons",Object.values(S.dispos).every(d=>new Set(d).size===13)?"Réussi":"Échec"]]},
+bilan:S=>[...S.J].sort((a,b)=>b.score-a.score).map((p,k)=>(["🥇","🥈","🥉"][k]||k+1+".")+" "+p.nom+" : "+p.score)};
+if(typeof module!=="undefined")module.exports=A;else window.BOULES=A;
+})();
+</script>
+<script>
+(()=>{
 const CATS=["Amusantes","Logique","Pièges","Animaux","Objets","Nature","Réflexion","Vocabulaire et jeux de mots","Calcul mental","Culture générale","Liens de famille"],NIV=["Facile","Intermédiaire","Expert"];
 // question|bonne|faux|faux|faux ; par catégorie : 2 faciles, 2 intermédiaires, 2 experts
 const B=[
@@ -802,7 +851,7 @@ const choix=(p,vals,v,f)=>{const s=el("select",null,p);for(const[a,b]of vals){co
 const lire=()=>{try{return JSON.parse(localStorage.getItem("arena-sim"))||{n:10,r:[]}}catch(e){return{n:10,r:[]}}},ecrire=d=>{try{localStorage.setItem("arena-sim",JSON.stringify(d))}catch(e){alerte="Sauvegarde impossible sur cet appareil."}};
 let alerte="",anim;
 function neuf(n){S=creer(n,jeu);S.J[0].comp="manuel";sel=1;pause=false;fait=false;const d=lire();d.n=n;ecrire(d);dessin()}
-function dessin(){Z.replaceChildren();const d=lire();el("h2","MODE TEST (joueurs fictifs)",Z);choix(Z,[[0,"Mon Correspondant"],[1,"L’Œil de Lynx"],[2,"Son Mystère"],[3,"L’Espion"],[4,"Le Trait impossible"],[5,"Anneaux enchevêtrés"],[6,"Le Grand Défi des devinettes"]],jeu?[window.LYNX,window.SON,window.ESPION,window.TRAIT,window.ANNEAUX,window.DEVINE].indexOf(jeu)+1:0,v=>{jeu=[undefined,window.LYNX,window.SON,window.ESPION,window.TRAIT,window.ANNEAUX,window.DEVINE][v];neuf(S.J.length)});
+function dessin(){Z.replaceChildren();const d=lire();el("h2","MODE TEST (joueurs fictifs)",Z);choix(Z,[[0,"Mon Correspondant"],[1,"L’Œil de Lynx"],[2,"Son Mystère"],[3,"L’Espion"],[4,"Le Trait impossible"],[5,"Anneaux enchevêtrés"],[6,"Le Grand Défi des devinettes"],[7,"Les 13 Boules"]],jeu?[window.LYNX,window.SON,window.ESPION,window.TRAIT,window.ANNEAUX,window.DEVINE,window.BOULES].indexOf(jeu)+1:0,v=>{jeu=[undefined,window.LYNX,window.SON,window.ESPION,window.TRAIT,window.ANNEAUX,window.DEVINE,window.BOULES][v];neuf(S.J.length)});
  if(jeu&&(!S.lance||jeu===window.DEVINE&&S.phase==="corrige")){const R=jeu.R;for(const[k,l]of jeu.reglages||[["ep",[[0,"Commencer par : Différences"],[1,"Commencer par : Mémoire"],[2,"Commencer par : Intrus"]]],["niv",[[0,"Facile"],[1,"Intermédiaire"],[2,"Expert"]]],["n",[[1,"1 manche par épreuve"],[2,"2 manches"],[3,"3 manches"]]],["duree",[[12,"Chrono court"],[25,"Chrono moyen"],[45,"Chrono long"]]],["penalite",[[0,"Sans pénalité"],[1,"Avec pénalité"]]]])choix(Z,l,R[k]||0,v=>{R[k]=+v;if(jeu===window.DEVINE){jeu.garderReglages();dessin()}});if(jeu===window.DEVINE&&R.sel)choix(Z,[[0,"Choisir la prochaine devinette"],...jeu.filtre().filter(x=>!(S.deja||[]).includes(x.id)).map(x=>[x.id,x.q])],R.q,v=>R.q=v==="0"?0:v)}if(alerte)el("p",alerte,Z);
  choix(Z,[2,3,4,6,8,10,15,20].map(n=>[n,n+" joueurs"]),S.J.length,v=>neuf(+v));
  el("button",!S.lance?"▶ Démarrer le test":pause?"Reprendre":"Mettre en pause",Z,()=>{S.lance?pause=!pause:demarrer(S);dessin()});
@@ -825,7 +874,7 @@ setInterval(()=>{if(!S||!S.lance||pause||Z.parentNode.hidden||S.phase==="fin")re
  tic(S);if(S.phase==="fin"&&!fait){fait=true;const d=lire();d.r=[rapport(S),...d.r].slice(0,10);ecrire(d)}
  if(!["INPUT","SELECT"].includes(document.activeElement.tagName)&&!window.DESSIN_ACTIF)dessin()},900);
 $("#modetest").onclick=()=>{for(const s of document.querySelectorAll("section"))s.hidden=s.id!=="test";S?dessin():neuf(lire().n);scrollTo(0,0)};
-window.lancer=(k,ep)=>{jeu=[undefined,window.LYNX,window.SON,window.ESPION,window.TRAIT,window.ANNEAUX,window.DEVINE][k];if(jeu)jeu.R.ep=ep||0;for(const s of document.querySelectorAll("section"))s.hidden=s.id!=="test";neuf(lire().n);S.J[0].comp="manuel";dessin();scrollTo(0,0)};
+window.lancer=(k,ep)=>{jeu=[undefined,window.LYNX,window.SON,window.ESPION,window.TRAIT,window.ANNEAUX,window.DEVINE,window.BOULES][k];if(jeu)jeu.R.ep=ep||0;for(const s of document.querySelectorAll("section"))s.hidden=s.id!=="test";neuf(lire().n);S.J[0].comp="manuel";dessin();scrollTo(0,0)};
 $("#sortir").onclick=()=>{$("#test").hidden=true;$("#accueil").hidden=false};
 })();
 </script><script>
@@ -1047,6 +1096,9 @@ const mt=document.querySelector("#modetest");
  rendre();
 })();
 
+(()=>{const c=document.querySelector("#admin-boules-couleur");if(!c)return;
+ try{c.value=localStorage.getItem("arena-boules-couleur")||"#e63946"}catch(e){}
+ c.onchange=()=>{try{localStorage.setItem("arena-boules-couleur",c.value)}catch(e){}}})();
 document.querySelector("#admin-test").onclick=()=>mt&&mt.click();
 document.querySelector("#anim-test").onclick=()=>mt&&mt.click();
 document.querySelector("#admin-devinettes").onclick=()=>window.DEVINE&&window.DEVINE.admin();
@@ -1487,6 +1539,54 @@ function zoneManche(sel,p,mode){
       r.textContent="✅ Réponse : "+mc.revelation;z.append(r);
     }
   }
+
+  if(mc.type==="boules"){
+    const titre=document.createElement("p");
+    titre.textContent="🔴 LES 13 BOULES";titre.style.cssText="font-size:1.3rem;font-weight:800;text-align:center";
+    z.append(titre);
+    const etat=document.createElement("p");etat.style.textAlign="center";z.append(etat);
+    const grille=document.createElement("div");
+    grille.style.cssText="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:420px;margin:10px auto";
+    z.append(grille);
+    const prog=mc.progres||{};
+    if(mode!=="participant"){
+      const ul=document.createElement("ul");
+      (p.participants||[]).forEach(x=>{const e=prog[x.id]||{trouves:0};
+        const li=document.createElement("li");
+        li.textContent=x.prenom+" : "+e.trouves+"/13"+(e.fini?(e.reussi?" — 🎉 BRAVO, DÉFI RÉUSSI !":" — ❌ manche perdue"):" — en cours…");
+        ul.append(li)});
+      z.append(ul);
+    }
+    let trouves=(prog[moiParticipant]||{}).trouves||0,fini=false,debut=null;
+    const chrono=document.createElement("p");chrono.style.textAlign="center";z.append(chrono);
+    const maj=()=>{etat.textContent=fini?"":("Cherchez le numéro "+(trouves+1)+" · Progression : "+trouves+"/13")};
+    maj();
+    const boutons=[];
+    for(let i=0;i<13;i++){
+      const b=document.createElement("button");
+      b.textContent="?";
+      b.style.cssText="aspect-ratio:1;border-radius:50%;font-size:1.5rem;font-weight:800;color:#fff;background:"+(mc.couleur||"#e63946")+";border:3px solid rgba(255,255,255,.6)";
+      if(i===0)b.title="La boule 1 est toujours ici";
+      b.disabled=mode!=="participant"||mc.close;
+      b.onclick=async()=>{
+        if(fini||b.disabled)return;
+        if(debut===null){debut=Date.now();
+          const iv=setInterval(()=>{if(fini){clearInterval(iv);return}
+            chrono.textContent="⏱ "+Math.floor((Date.now()-debut)/1000)+" s"},500)}
+        const r=await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",
+          headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({participant:moiParticipant,valeur:"flip:"+i})});
+        const d=await r.json();if(!r.ok)return;
+        b.textContent=d.numero;b.disabled=true;
+        if(d.ok){b.style.background="#2ecc71";trouves=d.trouves;maj();
+          if(d.reussi){fini=true;etat.textContent="🎉 BRAVO, DÉFI RÉUSSI !";}}
+        else{b.style.background="#c0392b";fini=true;
+          etat.textContent="❌ C’était le "+d.numero+" ! Manche perdue ("+d.trouves+"/13).";
+          setTimeout(()=>{boutons.forEach(x=>{if(x.textContent==="?")x.style.opacity=".35"})},2500)}
+      };
+      boutons.push(b);grille.append(b);
+    }
+  }
   if(mc.close&&mc.resultats&&mc.resultats.length){
     const ul=document.createElement("ul");
     mc.resultats.forEach(r=>{const li=document.createElement("li");
@@ -1521,6 +1621,11 @@ if(btnLancer)btnLancer.onclick=async()=>{
       epreuve:+document.querySelector("#anim-son-epreuve").value,
       ecoute2:document.querySelector("#anim-son-ecoute2").checked,
       temps:+document.querySelector("#anim-son-temps").value||60};
+  }
+  else if(partieAnim.jeu==="Les 13 Boules"){
+    let couleur="#e63946";
+    try{couleur=localStorage.getItem("arena-boules-couleur")||couleur}catch(e){}
+    corps={type:"boules",couleur};
   }
   else if(partieAnim.jeu==="Mon Correspondant")corps={type:"correspondant"};
   else if(partieAnim.jeu==="Anneaux enchevêtrés"){

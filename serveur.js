@@ -77,6 +77,11 @@ function vuePublique(p) {
     if (mc.type === "formes") {
       v.mancheEnCours.figure = mc.figure;
     }
+    if (mc.type === "boules") {
+      v.mancheEnCours.couleur = mc.couleur;
+      v.mancheEnCours.progres = Object.fromEntries(
+        Object.entries(mc.etats).map(([id, e]) => [id, { trouves: e.trouves, fini: e.fini, reussi: e.reussi }]));
+    }
     if (mc.type === "son") {
       v.mancheEnCours.son = mc.defi;
       v.mancheEnCours.ecoute2 = mc.ecoute2;
@@ -390,7 +395,20 @@ async function api(req, res, url) {
   if (sous === "/manche" && req.method === "POST") {
     const b = await corps(req);
     cloreManche(p);
-    if (b.type === "son") {
+    if (b.type === "boules") {
+      const mel = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+      const dispositions = {}, etats = {};
+      for (const part of p.participants) {
+        dispositions[part.id] = [1, ...mel([2,3,4,5,6,7,8,9,10,11,12,13])];
+        etats[part.id] = { trouves: 0, fini: false, reussi: false, debut: null, temps: null };
+      }
+      p.mancheEnCours = {
+        type: "boules", dispositions, etats,
+        couleur: /^#[0-9a-fA-F]{6}$/.test(b.couleur || "") ? b.couleur : "#e63946",
+        question: "🔴 Les 13 Boules : retournez la boule 1 (toujours à la même place), puis trouvez 2, 3, … jusqu’à 13. Une erreur et la manche est perdue !",
+        duree: 300, debut: Date.now(), reponses: {}, close: false,
+      };
+    } else if (b.type === "son") {
       const bib = Array.isArray(b.bib) ? b.bib.filter(x => x && x.nom && x.cat) : [];
       if (bib.length < 8)
         return json(res, 409, { erreur: "Bibliothèque de sons insuffisante : approuvez au moins 8 sons dans l’espace administrateur." });
@@ -605,6 +623,24 @@ async function api(req, res, url) {
     const ecoule = (Date.now() - mc.debut) / 1000;
     if (ecoule > mc.duree + 2) return json(res, 409, { erreur: "Temps écoulé." });
     let gains = 0;
+    if (mc.type === "boules") {
+      const e = mc.etats[part.id], dispo = mc.dispositions[part.id];
+      if (!e || e.fini) return json(res, 409, { erreur: "Manche déjà terminée pour vous." });
+      const pos = parseInt(String(b.valeur).replace("flip:", ""), 10);
+      if (!(pos >= 0 && pos < 13)) return json(res, 400, { erreur: "Position invalide." });
+      if (e.debut === null) e.debut = Date.now();
+      const numero = dispo[pos], attendu = e.trouves + 1, ok = numero === attendu;
+      if (ok) e.trouves++;
+      if (!ok || e.trouves === 13) {
+        e.fini = true; e.reussi = ok && e.trouves === 13;
+        e.temps = Math.round((Date.now() - e.debut) / 100) / 10;
+        gains = e.trouves * 10 + (e.reussi ? 100 + Math.max(0, 60 - Math.floor(e.temps)) : 0);
+        mc.reponses[part.id] = { valeur: e.trouves + "/13", gains, ecoule: e.temps };
+        if (p.participants.length && Object.keys(mc.reponses).length >= p.participants.length) cloreManche(p);
+      }
+      sauvegarder(); diffuser(p.code);
+      return json(res, 200, { numero, ok, trouves: e.trouves, fini: e.fini, reussi: e.reussi, close: mc.close });
+    }
     if (mc.type === "son") {
       gains = b.valeur === mc.bonne ? [50, 75, 100][mc.defi.niv] : 0;
       mc.reponses[part.id] = { valeur: String(b.valeur || ""), gains,
