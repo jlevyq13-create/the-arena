@@ -1182,7 +1182,22 @@ const REGLES={
 "Le Défi des formes":`<h3>🔷 Le Défi des formes — règles</h3><p>Assembler les pièces dans la silhouette en 60 secondes, puis toucher Valider. Sans validation : 0 point !</p>`};
 (()=>{const zone=document.querySelector("#anim-regles"),sel=document.querySelector("#anim-jeu");
  if(!zone||!sel)return;
- const maj=()=>{zone.innerHTML=REGLES[sel.value]||""};
+ const maj=()=>{zone.innerHTML=REGLES[sel.value]||"";
+  if(!REGLES[sel.value])return;
+  const b=document.createElement("button");
+  b.textContent="🔊 Écouter les règles";
+  b.onclick=()=>{
+   if(!("speechSynthesis" in window)){alert("La voix n’est pas disponible sur cet appareil.");return}
+   if(speechSynthesis.speaking){speechSynthesis.cancel();b.textContent="🔊 Écouter les règles";return}
+   const texte=zone.innerText.replace(/🔊 Écouter les règles|⏹ Arrêter la voix/g,"");
+   const u=new SpeechSynthesisUtterance(texte);
+   u.lang="fr-CA";u.rate=.95;u.pitch=1;
+   const voix=speechSynthesis.getVoices().filter(v=>v.lang&&v.lang.toLowerCase().startsWith("fr"));
+   if(voix.length)u.voice=voix.find(v=>/female|femme|amélie|amelie|audrey|marie/i.test(v.name))||voix[0];
+   u.onend=u.onerror=()=>{b.textContent="🔊 Écouter les règles"};
+   b.textContent="⏹ Arrêter la voix";
+   speechSynthesis.speak(u)};
+  zone.prepend(b)};
  sel.addEventListener("change",maj);setTimeout(maj,0)})();
 
 const selJeu=document.querySelector("#anim-jeu");
