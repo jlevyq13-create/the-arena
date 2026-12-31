@@ -207,10 +207,10 @@ const brut=[
  ["Triangle simple",0,[ferme(pol(3,3.4))]],
  ["Carré, diagonale et prolongement",0,[ferme([[1.6,1.6],[6.4,1.6],[6.4,6.4],[1.6,6.4]]),[[1.6,6.4],[6.4,1.6],[7.6,.4]]]],
  ["Étoile à cinq branches",1,[ferme(pol(5,3.5).map((_,i,a)=>a[i*2%5]))]],
- ["Hexagone et ses diagonales",1,(()=>{const h=pol(6,3.4),l=[ferme(h)];for(let i=0;i<6;i++)for(let j=i+2;j<6;j++)if(!(i===0&&j===5))l.push([h[i],h[j]]);return l})()],
+ ["Hexagone et étoile intérieure",1,(()=>{const h=pol(6,3.4);return[ferme(h),ferme([h[0],h[2],h[4]]),ferme([h[1],h[3],h[5]])]})()],
  ["Triangle inscrit dans un cercle",1,(()=>{const c=cercle(4,4,3.4,18);return[ferme(c),ferme([c[0],c[6],c[12]])]})()],
  ["Étoile à six branches",2,[ferme(pol(6,3.5).filter((_,i)=>i%2===0)),ferme(pol(6,3.5).filter((_,i)=>i%2===1))]],
- ["Carré, cercle central et diagonales",2,[ferme([[1,1],[7,1],[7,7],[1,7]]),ferme(cercle(4,4,1.9,16)),[[1,1],[7,7]],[[7,1],[1,7]]]],
+ ["Carré, cercle central et diagonale",2,[ferme([[1,1],[7,1],[7,7],[1,7]]),ferme(cercle(4,4,1.9,16)),[[1,1],[7,7]]]],
 ];
 const FIG=[];const IMPOSSIBLES=[];
 brut.forEach(([nom,niv,lignes],i)=>{const f=figure([nom,lignes]);f.id=i+1;f.niv=niv;
