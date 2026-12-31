@@ -83,6 +83,8 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <label><input type="checkbox" id="anim-son-ecoute2" checked> Son Mystère — autoriser une 2e écoute</label>
 <label for="anim-son-temps">Son Mystère — temps de réponse (secondes)</label>
 <input id="anim-son-temps" type="number" min="20" max="300" value="60">
+<label for="anim-trait-figure">Le Trait impossible — figure (0 = au hasard dans le niveau)</label>
+<select id="anim-trait-figure"><option value="0">Au hasard dans le niveau choisi</option></select>
 <button>Créer la partie</button></form>
 <div id="anim-partie" hidden>
 <h3 id="anim-titre"></h3><div class="code" id="anim-code"></div>
@@ -182,14 +184,14 @@ $("#rep").onclick=$("#essai").onclick=()=>debut();$("#quit").onclick=()=>{ecran(
 (()=>{
 const pol=(n,r=4,a=0)=>Array.from({length:n},(_,i)=>[4+r*Math.sin(a+i*6.28318531/n),4-r*Math.cos(a+i*6.28318531/n)]);
 const ferme=p=>[...p,p[0]],H=s=>s.split("/").map(l=>l.split(" ").map(q=>[+q[0],+q[1]]));
-const brut=[["Triangle",H("04 80 84 04")],["Carré",H("11 71 77 17 11")],["Rectangle",H("02 82 86 06 02")],["Carré avec diagonale",H("11 71 77 17 11 77")],["Maison",H("18 14 41 74 78 18/14 74")],["Flèche",H("04 84/52 84 56")],["Lettre A",H("08 25 40 65 88/25 65")],["Lettre L",H("10 18 78")],["Lettre Z",H("11 71 17 77")],["Tente",H("07 41 87 07/41 47")],["Poisson",H("02 66 82 62 06 22 02")],["Losange avec diagonale",H("40 74 48 14 40 48")],["Sablier",H("11 71 17 77 11")],["Enveloppe",H("18 12 72 78 18 72 41 12 78")],["Papillon",H("11 44 17 11/77 44 71 77")],["Couronne",H("07 01 24 40 64 81 87 07")],["Flèche double",H("04 22 24 64 62 84 66 64/24 26 04")],["Diamant",H("22 62 84 48 04 22 44 62/04 44 84/44 48")]];
-for(let n=5;n<9;n++)brut.push(["Polygone à "+n+" côtés",[ferme(pol(n))]]);
-for(const[n,k]of[[5,2],[7,2],[7,3],[8,3],[9,2],[9,4],[10,3],[11,3],[11,4],[11,5],[12,5],[13,4],[13,5]]){const p=pol(n);brut.push(["Étoile "+n+"/"+k,[ferme(p.map((_,i)=>p[i*k%n]))]])}
-for(let n=3;n<9;n++)for(let d=1;d<4;d++){let p=pol(n);const l=[ferme(p)];for(let j=0;j<d;j++){p=p.map((a,i)=>{const b=p[(i+1)%n];return[(a[0]+b[0])/2,(a[1]+b[1])/2]});l.push(ferme(p))}brut.push(["Polygones "+n+" imbriqués ×"+(d+1),l])}
-for(let n=5;n<12;n++){const p=pol(n);for(const k of[2,3,4])if(n>2*k){const l=[ferme(p)];for(let i=0;i<n;i++)l.push([p[i],p[(i+k)%n]]);brut.push(["Rosace "+n+"-"+k,l])}}
-for(let k=2;k<8;k++){const w=8/k,c=[],t=[];for(let i=0;i<k;i++){const x=i*w;c.push(ferme([[x,4],[x+w/2,4-w/2],[x+w,4],[x+w/2,4+w/2]]));t.push(ferme([[x,5],[x+w/2,3],[x+w,5]]))}brut.push([k+" carrés reliés",c],[k+" triangles reliés",t],[k+" triangles sous un toit",[...t,[[0,5],[4,0],[8,5]],[[0,5],[8,5]]]])}
 function figure([nom,lignes]){const P=[],id=q=>{let i=P.findIndex(p=>Math.hypot(p[0]-q[0],p[1]-q[1])<.05);return i<0?P.push(q)-1:i};
  const segs=lignes.flatMap(l=>l.slice(1).map((b,i)=>[id(l[i]),id(b)])),E=new Set();
+ for(let i=0;i<segs.length;i++)for(let j=i+1;j<segs.length;j++){
+  const[A,B]=[P[segs[i][0]],P[segs[i][1]]],[C,D]=[P[segs[j][0]],P[segs[j][1]]];
+  const d=(B[0]-A[0])*(D[1]-C[1])-(B[1]-A[1])*(D[0]-C[0]);if(Math.abs(d)<1e-9)continue;
+  const t=((C[0]-A[0])*(D[1]-C[1])-(C[1]-A[1])*(D[0]-C[0]))/d,
+        u=((C[0]-A[0])*(B[1]-A[1])-(C[1]-A[1])*(B[0]-A[0]))/d;
+  if(t>.01&&t<.99&&u>.01&&u<.99)id([A[0]+t*(B[0]-A[0]),A[1]+t*(B[1]-A[1])]);}
  for(const[a,b]of segs){const A=P[a],B=P[b],L=Math.hypot(B[0]-A[0],B[1]-A[1]);
   const sur=P.map((q,i)=>[i,((q[0]-A[0])*(B[0]-A[0])+(q[1]-A[1])*(B[1]-A[1]))/L,Math.abs((q[0]-A[0])*(B[1]-A[1])-(q[1]-A[1])*(B[0]-A[0]))/L]).filter(x=>x[2]<.05&&x[1]>-.05&&x[1]<L+.05).sort((x,y)=>x[1]-y[1]);
   for(let k=1;k<sur.length;k++)E.add(cle(sur[k-1][0],sur[k][0]))}
@@ -200,13 +202,25 @@ function resoudre(f){const v=f.P.map(()=>[]);for(const e of f.E){const[a,b]=e.sp
  while(pile.length){const a=pile.at(-1),b=v[a].find(b=>!pris.has(cle(a,b)));if(b===undefined)out.push(pile.pop());else{pris.add(cle(a,b));pile.push(b)}}
  return out.length===f.E.length+1?out:null}
 const valable=(f,c)=>c.length===f.E.length+1&&new Set(c.slice(1).map((b,i)=>cle(c[i],b))).size===f.E.length&&c.slice(1).every((b,i)=>f.E.includes(cle(c[i],b)));
-const FIG=brut.map(figure).filter(f=>f.sol).sort((a,b)=>a.E.length-b.E.length);
-const tiers=Math.floor(FIG.length/3);FIG.forEach((f,i)=>{f.id=i+1;f.niv=i<20?0:i<20+Math.max(25,tiers)?1:2});
-const GARDER=[21,23,27,32,39,44,47,59];FIG.splice(0,FIG.length,...FIG.filter(f=>GARDER.includes(f.id)));
+const cercle=(cx,cy,r,n=16)=>Array.from({length:n},(_,i)=>[cx+r*Math.sin(i*6.28318531/n),cy-r*Math.cos(i*6.28318531/n)]);
+const brut=[
+ ["Triangle simple",0,[ferme(pol(3,3.4))]],
+ ["Carré, diagonale et prolongement",0,[ferme([[1.6,1.6],[6.4,1.6],[6.4,6.4],[1.6,6.4]]),[[1.6,6.4],[6.4,1.6],[7.6,.4]]]],
+ ["Étoile à cinq branches",1,[ferme(pol(5,3.5).map((_,i,a)=>a[i*2%5]))]],
+ ["Hexagone et ses diagonales",1,(()=>{const h=pol(6,3.4),l=[ferme(h)];for(let i=0;i<6;i++)for(let j=i+2;j<6;j++)if(!(i===0&&j===5))l.push([h[i],h[j]]);return l})()],
+ ["Triangle inscrit dans un cercle",1,(()=>{const c=cercle(4,4,3.4,18);return[ferme(c),ferme([c[0],c[6],c[12]])]})()],
+ ["Étoile à six branches",2,[ferme(pol(6,3.5).filter((_,i)=>i%2===0)),ferme(pol(6,3.5).filter((_,i)=>i%2===1))]],
+ ["Carré, cercle central et diagonales",2,[ferme([[1,1],[7,1],[7,7],[1,7]]),ferme(cercle(4,4,1.9,16)),[[1,1],[7,7]],[[7,1],[1,7]]]],
+];
+const FIG=[];const IMPOSSIBLES=[];
+brut.forEach(([nom,niv,lignes],i)=>{const f=figure([nom,lignes]);f.id=i+1;f.niv=niv;
+ const deg=f.P.map(()=>0);f.E.forEach(e=>{const[a,b]=e.split("-");deg[a]++;deg[b]++});
+ f.impairs=deg.filter(d=>d%2).length;
+ if(f.sol)FIG.push(f);else IMPOSSIBLES.push(f)});
 const NIV=["Facile","Intermédiaire","Expert"],R={niv:1,n:3,duree:90,fig:0};
 const al=a=>a[Math.random()*a.length|0];
 let msg="";
-function defi(S){const l=FIG.filter(f=>f.niv===R.niv&&!S.deja.includes(f.id)),f=S.m===1&&R.fig?FIG.find(f=>f.id===R.fig):al(l.length?l:FIG.filter(f=>!S.deja.includes(f.id)));S.deja.push(f.id);S.D={f};S.essais={};S.quand={};S.phase="jeu";msg=""}
+function defi(S){const l=FIG.filter(f=>f.niv===R.niv&&!S.deja.includes(f.id)),f=S.m===1&&R.fig?FIG.find(f=>f.id===R.fig):al(l.length?l:FIG.filter(f=>!S.deja.includes(f.id)));S.deja.push(f.id);R.duree=[60,90,120][f.niv];S.D={f};S.essais={};S.quand={};S.phase="jeu";msg=""}
 function trace(f,Z,envoi,pid,redessin,solution){const NS="http://www.w3.org/2000/svg",svg=document.createElementNS(NS,"svg"),etat=document.createElement("p");
  svg.setAttribute("viewBox","-.6 -.6 9.2 9.2");svg.style.cssText="width:100%;max-width:460px;touch-action:none;background:#171e49;border-radius:12px;display:block;margin:8px auto";
  const n=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);svg.append(e);return e};
@@ -223,7 +237,7 @@ function trace(f,Z,envoi,pid,redessin,solution){const NS="http://www.w3.org/2000
    c.push(i);ligne(a,i,"#3fe0d0",.2);etat.textContent=(c.length-1)+" / "+f.E.length+" segments";if(valable(f,c))return fin(c.join(),"Bravo, figure réussie !")}
   const d=f.P[c.at(-1)];fil.setAttribute("x1",d[0]);fil.setAttribute("y1",d[1]);fil.setAttribute("x2",q[0]);fil.setAttribute("y2",q[1])};
  svg.onpointerup=svg.onpointercancel=ev=>{if(c&&ev.pointerId===ptr)fin(0,"Tracé interrompu. Vous pouvez recommencer !")}}
-const A={R,FIG,valable,trace,nom:"Le Trait impossible",
+const A={R,FIG,IMPOSSIBLES,valable,trace,nom:"Le Trait impossible",
 reglages:[["niv",NIV.map((x,i)=>[i,x+" ("+FIG.filter(f=>f.niv===i).length+" figures)"]).filter(([i])=>FIG.some(f=>f.niv===i))],["fig",[[0,"Figures au hasard"],...FIG.map(f=>[f.id,"Commencer par : "+f.nom])]],["n",[[3,"3 défis"],[5,"5 défis"],[8,"8 défis"]]],["duree",[[90,"Temps normal"],[180,"Temps long"],[45,"Temps court"]]]],
 debut(S){S.m=1;S.manches=0;S.deja=[];S.tot={};S.memes=1;defi(S)},
 duree:S=>S.phase==="corrige"?(S.J.some(p=>p.comp==="manuel")?1e9:5):R.duree,
@@ -1245,7 +1259,12 @@ function zoneManche(sel,p,mode){
         const r=await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({participant:moiParticipant,valeur:v})});
         if(v!=="erreur"&&r.ok)info.textContent="Figure envoyée ! En attente des autres…";
       };
+      const cons=document.createElement("p");
+      cons.textContent="▶ COMMENCER : posez le doigt sur un point jaune, tracez sans lever ni repasser. La validation est automatique quand la figure est complète. Temps : "+mc.duree+" secondes.";
+      z.append(cons);
       window.TRAIT.trace(f,z,envoi,moiParticipant,()=>{cleAffichee="";zoneManche(p,mode)},false);
+      const bEff=document.createElement("button");bEff.textContent="EFFACER / recommencer";bEff.className="sec";
+      bEff.onclick=()=>{cleAffichee="";zoneManche(p,mode)};z.append(bEff);
       const b=document.createElement("button");b.textContent="Abandonner";b.className="sec";
       b.onclick=()=>envoi("abandon");z.append(b);
     }else{
@@ -1475,6 +1494,9 @@ function zoneManche(sel,p,mode){
     z.append(ul);
   }
 }
+(()=>{const sel=document.querySelector("#anim-trait-figure");
+ if(sel&&window.TRAIT)window.TRAIT.FIG.forEach(f=>{const o=document.createElement("option");
+  o.value=f.id;o.textContent=["Facile","Intermédiaire","Expert"][f.niv]+" — "+f.nom;sel.append(o)})})();
 const btnLancer=document.querySelector("#anim-lancer-manche");
 if(btnLancer)btnLancer.onclick=async()=>{
   if(!codeAnim||!partieAnim)return;
@@ -1509,7 +1531,8 @@ if(btnLancer)btnLancer.onclick=async()=>{
   else if(partieAnim.jeu==="Le Trait impossible"){
     const niv={"Facile":0,"Intermédiaire":1,"Expert":2}[partieAnim.niveau]||0;
     const figs=window.TRAIT.FIG.filter(f=>f.niv===niv);
-    const f=(figs.length?figs:window.TRAIT.FIG)[Math.random()*(figs.length||window.TRAIT.FIG.length)|0];
+    const choisie=window.TRAIT.FIG.find(f=>f.id===+document.querySelector("#anim-trait-figure").value&&f.niv===niv);
+    const f=choisie||(figs.length?figs:window.TRAIT.FIG)[Math.random()*(figs.length||window.TRAIT.FIG.length)|0];
     corps={type:"trait",figure:{nom:f.nom,P:f.P,E:f.E,niv:f.niv},sol:f.sol};
   }
   else if(partieAnim.jeu==="Le Grand Défi des devinettes"&&window.DEVINE){

@@ -477,7 +477,7 @@ async function api(req, res, url) {
         type: "trait", figure: b.figure, sol: b.sol, essais: {},
         question: "✏️ Le Trait impossible — " + (b.figure.nom || "Figure") +
           " : tracez toute la figure d’un seul trait, sans lever le doigt ni repasser sur un segment !",
-        duree: 90, debut: Date.now(), reponses: {}, close: false,
+        duree: [60, 90, 120][b.figure.niv] || 90, debut: Date.now(), reponses: {}, close: false,
       };
     } else if (b.type === "lynx") {
       p.mancheEnCours = genererLynx(p);
