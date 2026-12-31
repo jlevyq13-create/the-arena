@@ -33,7 +33,6 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <button id="accueil-ouvrir">🎮 OUVRIR UNE SESSION</button>
 <button class="sec" data-espace="compte">👤 CRÉER UN COMPTE / SE CONNECTER</button>
 <p style="text-align:center"><a href="#" id="accueil-oublie" style="color:#f4c65d">Mot de passe oublié ?</a></p>
-<p style="text-align:center"><a href="/jouer" style="color:#a9b0da">📱 Participant ? Rejoindre une session avec un code</a></p>
 <!-- Les espaces de travail n’apparaissent qu’après connexion, dans le tableau de bord du compte. -->
 <div id="accueil-espaces" hidden>
 <h2>Mes espaces</h2>
@@ -1961,6 +1960,7 @@ async function rafraichir(){
   }catch(e){moi=null}
   const admin=moi&&moi.role==="administrateur";
   const ae=document.querySelector("#accueil-espaces");if(ae)ae.hidden=!moi;
+  const mb=document.querySelector("#menu-bouton");if(mb&&!window.__arenaParticipant)mb.hidden=!moi;
   const ba=document.querySelector("#bouton-admin");if(ba)ba.hidden=!admin;
   const mt=document.querySelector("#modetest");if(mt)mt.hidden=!admin;
   document.querySelector("#compte-tableau").hidden=!moi;
