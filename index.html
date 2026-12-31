@@ -1349,6 +1349,16 @@ function zoneManche(sel,p,mode){
     }
   }
 
+
+function appliquerResultatLynx(z,info){
+  const r=window.__resultatLynx;if(!r)return;
+  z.querySelectorAll("button[data-case]").forEach(b=>{
+    const i=b.dataset.case;
+    if(r.bons.includes(i))b.style.background="#f4c65d";       // bon : jaune
+    else if(r.choisis.includes(i))b.style.background="#171e49"; // mauvais : couleur du début
+    b.disabled=true});
+  if(info&&r.points!=null)info.textContent="✅ "+r.nbBons+"/"+r.total+" bonnes réponses — vous gagnez "+r.points+" points !";
+}
   if(mc.type==="lynx"){
     const deja=mc.ontRepondu.includes(moiParticipant);
     const choisis=new Set();
@@ -1356,7 +1366,7 @@ function zoneManche(sel,p,mode){
       const grille=document.createElement("div");
       grille.style.cssText="display:grid;gap:4px;margin:10px 0;grid-template-columns:repeat("+mc.colonnes+",1fr)";
       g.forEach((x,i)=>{
-        const b=document.createElement("button");b.textContent=x;
+        const b=document.createElement("button");b.textContent=x;b.dataset.case=i;b.dataset.grille=gi;
         b.style.cssText="margin:0;padding:0;min-height:44px;font-size:1.4rem;background:#171e49";
         if(mc.close&&mc.sol&&mc.sol.includes(String(i))&&(mc.epreuve!==0||gi===1))b.style.background="#f4c65d";
         const touchable=mode==="participant"&&!mc.close&&!deja&&mc.phase==="jeu"&&(mc.epreuve===2||(mc.epreuve===0&&gi===1));
@@ -1374,11 +1384,17 @@ function zoneManche(sel,p,mode){
     if(mode==="participant"&&!mc.close&&!deja&&mc.phase==="jeu"&&mc.epreuve!==1){
       const b=document.createElement("button");b.textContent="Valider";
       b.onclick=async()=>{if(!choisis.size){info.textContent="Touchez d’abord votre réponse.";return}
-        await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({participant:moiParticipant,valeur:[...choisis].join(",")})});
-        b.disabled=true;info.textContent="Réponse envoyée !"};
+        const r=await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({participant:moiParticipant,valeur:[...choisis].join(",")})});
+        const rep=await r.json().catch(()=>({}));
+        b.disabled=true;
+        // Bonnes réponses en jaune, mauvaises reviennent à la couleur du début, points affichés.
+        window.__resultatLynx={bons:(rep.bons||[]).map(String),choisis:[...choisis].map(String),
+          nbBons:rep.nbBons,total:rep.total,points:rep.points,manche:p.manche};
+        appliquerResultatLynx(z,info)};
       z.append(b);
     }
-    if(mode==="participant"&&deja&&!mc.close)info.textContent="Réponse envoyée ! En attente des autres…";
+    if(mode==="participant"&&deja&&window.__resultatLynx&&window.__resultatLynx.manche===p.manche)appliquerResultatLynx(z,info);
+    else if(mode==="participant"&&deja&&!mc.close)info.textContent="Réponse envoyée ! En attente des autres…";
     if(mc.epreuve===1&&mc.phase==="jeu"&&mc.options){
       mc.options.forEach(o=>{const b=document.createElement("button");b.textContent=o;
         if(mc.close&&mc.sol&&mc.sol[0]===o)b.style.outline="4px solid #2ecc71";

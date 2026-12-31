@@ -703,7 +703,11 @@ async function api(req, res, url) {
       mc.reponses[part.id] = { valeur: b.valeur, gains, complet: ok === mc.sol.length };
       if (p.participants.length && Object.keys(mc.reponses).length >= p.participants.length) cloreManche(p);
       sauvegarder(); diffuser(p.code);
-      return json(res, 200, { recue: true, close: mc.close });
+      // Retour immédiat au participant seulement : ses bonnes réponses (jaunes)
+      // et ses points, dès la validation (règle de Jean).
+      return json(res, 200, { recue: true, close: mc.close,
+        bons: choix.filter(x => mc.sol.includes(x)), nbBons: ok,
+        total: mc.sol.length, points: gains });
     }
     if (mc.type === "choix") {
       if (parseInt(b.valeur) === mc.bonne)
