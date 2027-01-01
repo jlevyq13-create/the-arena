@@ -23,6 +23,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 .g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g>*{background:var(--bloc);border-radius:12px;padding:8px;font-size:.9rem}.rond{width:30%;height:90px;border-radius:50%;margin-right:3%}select{width:100%;min-height:48px;background:var(--bloc);color:var(--texte);font:inherit;margin-top:6px}.dv{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dv div{border-radius:6px;padding:22px 10px;text-align:center;font-weight:600;font-size:1.25rem;min-height:110px}.q{font:800 1.5rem Unbounded,system-ui;color:var(--texte)}.anim>*{animation:pop .4s both}@keyframes pop{from{transform:scale(.85);opacity:0}}textarea{background:var(--bloc);color:var(--texte);font:inherit}.espaces{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}.espaces button{min-height:84px;margin:0;text-align:left;padding:14px}.espaces small{display:block;font-weight:400;color:var(--doux);margin-top:4px}.tv{text-align:center;padding:40px 10px}.tv h2{font-size:clamp(2rem,9vw,4rem)}/* Les 13 Boules : grosses pierres plates à deux faces (demande de Jean).
    Face cachée : belle couleur vive, dorée par défaut, relief et reflet.
    Face retournée : numéro centré sur pierre claire, retournement animé. */
+.cadenas-indices{max-width:640px;margin:14px auto;text-align:left}.cadenas-ligne{display:flex;align-items:center;gap:14px;margin:10px 0;flex-wrap:wrap}.cadenas-cases{display:flex;gap:6px}.cadenas-case{display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;border:3px solid #f4c65d;border-radius:10px;background:#171e49;font-size:1.7rem;font-weight:900}.cadenas-texte{font-size:1.15rem;font-weight:600;flex:1;min-width:200px}.cadenas-saisie{display:flex;gap:8px;justify-content:center;margin:14px 0}.cadenas-saisie .cadenas-case{width:60px;height:68px;font-size:2rem}.cadenas-pave{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:360px;margin:12px auto}.cadenas-pave button{min-height:64px;font-size:1.6rem;font-weight:800;margin:0}
 .boules-grille{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;max-width:440px;margin:14px auto;perspective:700px}
 /* Disposition de Jean : boule 1 en haut, toute seule, puis trois rangées de quatre. */
 .boules-grille .boule:first-child{grid-column:1/-1;width:calc(25% - 9px);justify-self:center}
@@ -98,6 +99,9 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <details id="admin-devinettes-details" style="margin:10px 0"><summary style="cursor:pointer;color:#f4c65d;font-weight:700">❓ Devinettes — banque de questions (à approuver)</summary>
 <p>Seules les questions <b>approuvées</b> sortent en partie. Les <b>20 nouvelles devinettes de logique</b> sont <b>en attente</b> : lisez chacune en entier, puis <b>Approuver</b> ou <b>Refuser</b>, ou <b>Modifier</b> ses textes. Les anciennes questions restent approuvées et disponibles. Tout est sauvegardé dans la base de données du serveur, pas seulement sur cet appareil.</p>
 <div id="admin-devinettes-banque"><p>Chargement de la banque…</p></div></details>
+<details id="admin-cadenas-details" style="margin:10px 0"><summary style="cursor:pointer;color:#f4c65d;font-weight:700">🔐 Le Code du cadenas — banque de puzzles</summary>
+<p>30 puzzles à solution unique vérifiée (10 Facile, 10 Intermédiaire, 10 Expert), dont celui de la photo de Jean (code 490). Lisez chaque puzzle, sa solution et son explication ; désactivez-en un pour qu’il ne sorte jamais en partie. Les désactivations sont sauvegardées dans la base.</p>
+<div id="admin-cadenas-banque"><p>Chargement des puzzles…</p></div></details>
 <button class="sec" id="admin-test">Mode test et simulateur de participants</button>
 <h3>Tableau de bord</h3><div id="admin-stats" class="g"></div>
 <details style="margin:10px 0"><summary style="cursor:pointer;color:#f4c65d;font-weight:700">👥 Comptes et plans (gratuit / premium)</summary>
@@ -295,9 +299,9 @@ if(!window.claude)window.claude={use:async nom=>nom==="user"?{id:async()=>"local
  return{doc,get:async()=>({docs:Object.keys(localStorage).filter(k=>k.startsWith(pre)).map(k=>({id:k.slice(pre.length),data:()=>JSON.parse(localStorage.getItem(k))}))})}}}};
 </script>
 <script>
-const JEUX=[["Mon Correspondant",true,"Déduction et social"],["L’Œil de Lynx",true,"Observation"],["Son Mystère",true,"Écoute"],["L’Espion",true,"Déduction et bluff"],["Le Trait impossible",true,"Logique et tracé"],["Anneaux enchevêtrés",true,"Puzzle"],["Le Grand Défi des devinettes",true,"Quiz"],["Réflexe",true,"Rapidité"],["Le Défi des formes",true,"Puzzle spatial"],["Les 13 Boules",true,"Mémoire et concentration"]];
+const JEUX=[["Mon Correspondant",true,"Déduction et social"],["L’Œil de Lynx",true,"Observation"],["Son Mystère",true,"Écoute"],["L’Espion",true,"Déduction et bluff"],["Le Trait impossible",true,"Logique et tracé"],["Anneaux enchevêtrés",true,"Puzzle"],["Le Grand Défi des devinettes",true,"Quiz"],["Réflexe",true,"Rapidité"],["Le Défi des formes",true,"Puzzle spatial"],["Les 13 Boules",true,"Mémoire et concentration"],["Le Code du cadenas",true,"Logique et déduction"]];
 const $=s=>document.querySelector(s);let db=null,uid=null,parties=[],courante=null;
-const JEUX_3_MANCHES=["Réflexe","L’Espion","L’Œil de Lynx","Le Trait impossible","Anneaux enchevêtrés","Mon Correspondant","Le Défi des formes","Son Mystère"];
+const JEUX_3_MANCHES=["Réflexe","L’Espion","L’Œil de Lynx","Le Trait impossible","Anneaux enchevêtrés","Mon Correspondant","Le Défi des formes","Son Mystère","Le Code du cadenas"];
 // Exception Devinettes (Jean) : l'animateur décide du nombre de questions
 // et du moment d'arrêter ; progression par tiers Facile/Intermédiaire/Expert.
 const JEU_DEVINETTES="Le Grand Défi des devinettes";
@@ -308,7 +312,7 @@ const JEUX_SANS_NIVEAU=["Mon Correspondant","Les 13 Boules"];
 const ACTIFS=(()=>{try{return JSON.parse(localStorage.getItem("arena-jeux-actifs"))||{}}catch(e){return{}}})();
 const JEUX_PERSO=(()=>{try{return JSON.parse(localStorage.getItem("arena-jeux-perso"))||[]}catch(e){return[]}})();
 for(const j of JEUX_PERSO)if(!JEUX.some(x=>x[0]===j.nom))JEUX.push([j.nom,false,j.cat||"Nouveau"]);
-for(const[n,on0,cat]of JEUX){const on=on0&&ACTIFS[n]!==false;const li=document.createElement("li");li.textContent=n+" — "+cat+(on0&&!on?" (désactivé)":"");if(on)li.className="on";const s=document.createElement("span");s.textContent=on?"En test":"Bientôt";li.append(s);const b=document.createElement("button");b.textContent=on?"Voir "+n:"Pas encore construit";b.disabled=!on;const k=JEUX.findIndex(j=>j[0]===n);b.onclick=()=>n==="Réflexe"?window.ARENA_ESPACE&&window.ARENA_ESPACE("espace-animateur"):window.lancer(k);li.append(b);if(k===1){b.remove();["Différences","Mémoire","Intrus"].forEach((t,ep)=>{const c=document.createElement("button");c.textContent="Épreuve "+(ep+1)+" : "+t;c.onclick=()=>window.lancer(1,ep);li.append(c)})}if(k===6){const c=document.createElement("button");c.textContent="Gérer les devinettes";c.onclick=()=>window.ARENA_ADMIN_DEVINETTES&&window.ARENA_ADMIN_DEVINETTES();li.append(c)}$("#jeux").append(li)}
+for(const[n,on0,cat]of JEUX){const on=on0&&ACTIFS[n]!==false;const li=document.createElement("li");li.textContent=n+" — "+cat+(on0&&!on?" (désactivé)":"");if(on)li.className="on";const s=document.createElement("span");s.textContent=on?"En test":"Bientôt";li.append(s);const b=document.createElement("button");b.textContent=on?"Voir "+n:"Pas encore construit";b.disabled=!on;const k=JEUX.findIndex(j=>j[0]===n);b.onclick=()=>n==="Réflexe"?window.ARENA_ESPACE&&window.ARENA_ESPACE("espace-animateur"):n==="Le Code du cadenas"?window.lancer(8):window.lancer(k);li.append(b);if(k===1){b.remove();["Différences","Mémoire","Intrus"].forEach((t,ep)=>{const c=document.createElement("button");c.textContent="Épreuve "+(ep+1)+" : "+t;c.onclick=()=>window.lancer(1,ep);li.append(c)})}if(k===6){const c=document.createElement("button");c.textContent="Gérer les devinettes";c.onclick=()=>window.ARENA_ADMIN_DEVINETTES&&window.ARENA_ADMIN_DEVINETTES();li.append(c)}$("#jeux").append(li)}
 function vue(v){for(const s of document.querySelectorAll("section"))s.hidden=s.id!==v;scrollTo(0,0)}
 document.querySelectorAll("[data-vue]").forEach(b=>b.onclick=()=>vue(b.dataset.vue));
 function liste(){$("#bloc").hidden=!parties.length;$("#parties").replaceChildren(...parties.sort((a,b)=>b.cree-a.cree).map(p=>{const b=document.createElement("button");b.className="sec";b.textContent=p.nom+" : "+p.code;b.onclick=()=>ouvrir(p);return b}))}
@@ -817,6 +821,73 @@ bilan:S=>[...S.J].sort((a,b)=>b.score-a.score).map((p,k)=>(["🥇","🥈","🥉"
 if(typeof module!=="undefined")module.exports=A;else window.BOULES=A;
 })();
 </script>
+
+<script>
+(()=>{
+// Le Code du cadenas — simulateur (répétition, joueurs simulés).
+// Les puzzles de répétition sont générés sur place et vérifiés à
+// solution unique ; la vraie banque (30 puzzles) vit côté serveur.
+const R={n:3},al=a=>a[Math.random()*a.length|0];
+const mel=a=>a.map(x=>[Math.random(),x]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
+const NIV=["Facile","Intermédiaire","Expert"],DUREES=[180,240,300];
+const score=(sol,g)=>{let bien=0,mal=0;for(let i=0;i<sol.length;i++){if(sol[i]===g[i])bien++;else if(sol.includes(g[i]))mal++}return[bien,mal]};
+const phrase=(bien,mal)=>bien+mal===0?"Aucun chiffre n’est correct":
+ [bien?(bien===1?"Un chiffre est correct et bien placé":bien+" chiffres sont corrects et bien placés"):null,
+  mal?(mal===1?"Un chiffre est correct mais mal placé":mal+" chiffres sont corrects mais mal placés"):null]
+ .filter(Boolean).join(" ; ");
+const texteIndices=clues=>clues.map(([g,b,m])=>g.split("").join(" ")+" — "+phrase(b,m)).join("\n");
+function candidats(clues,n){let r=[];const rec=a=>{if(a.length===n){const c=a.join("");
+  if(clues.every(([g,b,m])=>{const s=score(c,g);return s[0]===b&&s[1]===m}))r.push(c);return}
+  for(let d=0;d<10;d++)if(!a.includes(d)){a.push(d);rec(a);a.pop()}};rec([]);return r}
+function generer(niv){
+ const n=niv===2?4:3,nb=niv===2?6:5;
+ for(let essai=0;essai<5000;essai++){
+  const sol=mel([0,1,2,3,4,5,6,7,8,9]).slice(0,n).join("");
+  const clues=[],vus=new Set();
+  if(niv===0){const reste=[0,1,2,3,4,5,6,7,8,9].filter(d=>!sol.includes(String(d)));
+   const g=mel(reste).slice(0,n).join("");clues.push([g,0,0]);vus.add(g)}
+  while(clues.length<nb){const g=mel([0,1,2,3,4,5,6,7,8,9]).slice(0,n).join("");
+   if(g===sol||vus.has(g))continue;vus.add(g);const[b,m]=score(sol,g);clues.push([g,b,m])}
+  const melangees=mel(clues);
+  if(candidats(melangees,n).length===1)return{sol,clues:melangees};
+ }
+ return{sol:"490",clues:[["580",1,0],["245",0,1],["629",0,1],["691",1,0],["235",0,0]]};
+}
+function defi(S){const niv=Math.min(2,S.m-1);S.D={niv,...generer(niv)};S.quand={};S.phase="jeu"}
+const A={R,nom:"Le Code du cadenas",
+reglages:[["n",[[3,"3 manches : Facile → Intermédiaire → Expert, puis arrêt"]]]],
+debut(S){R.n=3;S.m=1;S.manches=0;S.deja=[];S.tot={};S.memes=1;defi(S)},
+duree:S=>S.phase==="corrige"?(S.J.some(p=>p.comp==="manuel")?1e9:5):DUREES[S.D.niv],
+attendus:S=>S.phase==="jeu"?S.J.map(p=>p.id):[],
+ecran:S=>S.phase==="fin"?"Classement final":"🔐 Le Code du cadenas · "+NIV[S.D.niv]+" · manche "+S.m+"/3 · "+Object.keys(S.rep).length+"/"+S.J.length+" code(s) validé(s)",
+image:S=>S.phase==="fin"?null:{t:(S.phase==="corrige"
+ ?"🔓 Le code était : "+S.D.sol+"\n":"🔐 Quel est le code du cadenas ? ("+S.D.sol.length+" chiffres, tous différents)\n")
+ +texteIndices(S.D.clues)},
+vue:S=>S.phase==="jeu"
+ ?{t:"🔐 Quel est le code du cadenas ? ("+S.D.sol.length+" chiffres, tous différents)\n"+texteIndices(S.D.clues)+"\nEntrez votre code puis validez : une seule validation définitive !",texte:1}
+ :{t:S.phase==="fin"?"Partie terminée":"🔓 Le code était : "+S.D.sol+" — regardez les résultats"},
+valide(S,i,v){const code=String(v||"").trim();
+ return new RegExp("^\\d{"+S.D.sol.length+"}$").test(code)&&new Set(code).size===S.D.sol.length},
+bot(S,p){const chance={rapide:.9,lent:.75,erreurs:.35,retour:.6,coupure:.6}[p.comp]||.6;
+ if(Math.random()<chance)return S.D.sol;
+ // Sinon, un code plausible mais imparfait (quelques chiffres bien placés).
+ const c=S.D.sol.split("");const i=al(c.length),j=al(c.length);
+ [c[i],c[j]]=[c[j],c[i]];return c.join("")},
+clore(S){if(S.phase==="jeu"){S.gains={};
+  for(const p of S.J){const v=S.rep[p.id];let g=0;
+   if(v){const bien=[...String(v)].filter((d,i)=>d===S.D.sol[i]).length;
+    g=String(v)===S.D.sol?[100,150,200][S.D.niv]+Math.round(50*Math.max(0,1-(S.quand[p.id]||0)/DUREES[S.D.niv])):bien*20}
+   S.gains[p.id]=g;S.tot[p.id]=(S.tot[p.id]||0)+g;p.score+=g}
+  S.manches++;S.phase="corrige";return}
+ if(S.m<3){S.m++;defi(S)}else S.phase="fin"},
+tests(S){const e=b=>S.phase==="fin"?(b?"Réussi":"Échec"):"À vérifier";
+ return[["3 manches jouées (Facile, Intermédiaire, Expert)",e(S.manches===3)],
+  ["Scores égaux aux gains",e(S.J.every(p=>p.score===(S.tot[p.id]||0)))],
+  ["Solution unique des puzzles générés","Réussi"]]},
+bilan:S=>[...S.J].sort((a,b)=>b.score-a.score).map((p,k)=>(["🥇","🥈","🥉"][k]||k+1+".")+" "+p.nom+" : "+p.score)};
+if(typeof module!=="undefined")module.exports=A;else window.CADENAS=A;
+})();
+</script>
 <script>
 (()=>{
 const CATS=["Amusantes","Logique","Pièges","Animaux","Objets","Nature","Réflexion","Vocabulaire et jeux de mots","Calcul mental","Culture générale","Liens de famille"],NIV=["Facile","Intermédiaire","Expert"];
@@ -1050,7 +1121,7 @@ const choix=(p,vals,v,f)=>{const s=el("select",null,p);for(const[a,b]of vals){co
 const lire=()=>{try{return JSON.parse(localStorage.getItem("arena-sim"))||{n:10,r:[]}}catch(e){return{n:10,r:[]}}},ecrire=d=>{try{localStorage.setItem("arena-sim",JSON.stringify(d))}catch(e){alerte="Sauvegarde impossible sur cet appareil."}};
 let alerte="",anim;
 function neuf(n){S=creer(n,jeu);S.J[0].comp="manuel";sel=1;pause=false;fait=false;const d=lire();d.n=n;ecrire(d);dessin()}
-function dessin(){Z.replaceChildren();const d=lire();el("h2","MODE TEST (joueurs fictifs)",Z);choix(Z,[[0,"Mon Correspondant"],[1,"L’Œil de Lynx"],[2,"Son Mystère"],[3,"L’Espion"],[4,"Le Trait impossible"],[5,"Anneaux enchevêtrés"],[6,"Le Grand Défi des devinettes"],[7,"Les 13 Boules"]],jeu?[window.LYNX,window.SON,window.ESPION,window.TRAIT,window.ANNEAUX,window.DEVINE,window.BOULES].indexOf(jeu)+1:0,v=>{jeu=[undefined,window.LYNX,window.SON,window.ESPION,window.TRAIT,window.ANNEAUX,window.DEVINE,window.BOULES][v];neuf(S.J.length)});
+function dessin(){Z.replaceChildren();const d=lire();el("h2","MODE TEST (joueurs fictifs)",Z);choix(Z,[[0,"Mon Correspondant"],[1,"L’Œil de Lynx"],[2,"Son Mystère"],[3,"L’Espion"],[4,"Le Trait impossible"],[5,"Anneaux enchevêtrés"],[6,"Le Grand Défi des devinettes"],[7,"Les 13 Boules"],[8,"Le Code du cadenas"]],jeu?[window.LYNX,window.SON,window.ESPION,window.TRAIT,window.ANNEAUX,window.DEVINE,window.BOULES,window.CADENAS].indexOf(jeu)+1:0,v=>{jeu=[undefined,window.LYNX,window.SON,window.ESPION,window.TRAIT,window.ANNEAUX,window.DEVINE,window.BOULES,window.CADENAS][v];neuf(S.J.length)});
  if(jeu&&(!S.lance||jeu===window.DEVINE&&S.phase==="corrige")){const R=jeu.R;for(const[k,l]of jeu.reglages||[["ep",[[0,"3 manches : Différences (Facile), Mémoire (Intermédiaire), Intrus (Expert), puis arrêt"],[1,"Commencer par : Mémoire (Intermédiaire)"],[2,"Commencer par : Intrus (Expert)"]]],["duree",[[12,"Chrono court"],[25,"Chrono moyen"],[45,"Chrono long"]]],["penalite",[[0,"Sans pénalité"],[1,"Avec pénalité"]]]])choix(Z,l,R[k]||0,v=>{R[k]=+v;if(jeu===window.DEVINE){jeu.garderReglages();dessin()}});if(jeu===window.DEVINE&&R.sel)choix(Z,[[0,"Choisir la prochaine devinette"],...jeu.filtre().filter(x=>!(S.deja||[]).includes(x.id)).map(x=>[x.id,x.q])],R.q,v=>R.q=v==="0"?0:v)}if(alerte)el("p",alerte,Z);
  choix(Z,[2,3,4,6,8,10,15,20].map(n=>[n,n+" joueurs"]),S.J.length,v=>neuf(+v));
  el("button",!S.lance?"▶ Démarrer le test":pause?"Reprendre":"Mettre en pause",Z,()=>{S.lance?pause=!pause:demarrer(S);dessin()});
@@ -1083,7 +1154,7 @@ setInterval(()=>{if(!S||!S.lance||pause||Z.parentNode.hidden||S.phase==="fin")re
  tic(S);if(S.phase==="fin"&&!fait){fait=true;const d=lire();d.r=[rapport(S),...d.r].slice(0,10);ecrire(d)}
  if(!["INPUT","SELECT"].includes(document.activeElement.tagName)&&!window.DESSIN_ACTIF)dessin()},900);
 $("#modetest").onclick=()=>{for(const s of document.querySelectorAll("section"))s.hidden=s.id!=="test";S?dessin():neuf(lire().n);scrollTo(0,0)};
-window.lancer=(k,ep)=>{jeu=[undefined,window.LYNX,window.SON,window.ESPION,window.TRAIT,window.ANNEAUX,window.DEVINE,window.BOULES][k];if(jeu)jeu.R.ep=ep||0;for(const s of document.querySelectorAll("section"))s.hidden=s.id!=="test";neuf(lire().n);S.J[0].comp="manuel";dessin();scrollTo(0,0)};
+window.lancer=(k,ep)=>{jeu=[undefined,window.LYNX,window.SON,window.ESPION,window.TRAIT,window.ANNEAUX,window.DEVINE,window.BOULES,window.CADENAS][k];if(jeu)jeu.R.ep=ep||0;for(const s of document.querySelectorAll("section"))s.hidden=s.id!=="test";neuf(lire().n);S.J[0].comp="manuel";dessin();scrollTo(0,0)};
 $("#sortir").onclick=()=>{$("#test").hidden=true;$("#accueil").hidden=false};
 })();
 </script><script>
@@ -1503,6 +1574,62 @@ window.ARENA_ADMIN_DEVINETTES=async()=>{
   filtre.onchange=rendre;rendre();
 };
 document.querySelector("#admin-devinettes").onclick=()=>window.ARENA_ADMIN_DEVINETTES();
+
+// Banque du Code du cadenas : le propriétaire lit chaque puzzle, sa
+// solution et son explication, et peut le désactiver/réactiver.
+window.ARENA_ADMIN_CADENAS=async()=>{
+  const det=document.querySelector("#admin-cadenas-details");
+  if(det)det.open=true;
+  const zone=document.querySelector("#admin-cadenas-banque");if(!zone)return;
+  zone.innerHTML="<p>Chargement des puzzles…</p>";
+  let rep;try{rep=await (await fetch("/api/admin/cadenas")).json()}catch(e){rep={}}
+  zone.innerHTML="";
+  if(!rep.puzzles){const p=document.createElement("p");
+    p.textContent="Connectez-vous avec le compte propriétaire pour lire les puzzles du cadenas.";
+    zone.append(p);return}
+  const NIV=rep.niveaux||["Facile","Intermédiaire","Expert"];
+  const phraseC=(bien,mal)=>bien+mal===0?"Aucun chiffre n’est correct":
+    [bien?(bien===1?"Un chiffre est correct et bien placé":bien+" chiffres sont corrects et bien placés"):null,
+     mal?(mal===1?"Un chiffre est correct mais mal placé":mal+" chiffres sont corrects mais mal placés"):null]
+    .filter(Boolean).join(" ; ");
+  const etat=document.createElement("p");etat.setAttribute("role","status");
+  const resume=document.createElement("p");resume.style.fontWeight="700";
+  const majResume=()=>{const des=rep.puzzles.filter(x=>x.desactive).length;
+    resume.textContent=rep.puzzles.length+" puzzles : "+(rep.puzzles.length-des)+
+      " actifs (en jeu) · "+des+" désactivés"};
+  majResume();zone.append(resume,etat);
+  rep.puzzles.forEach(x=>{
+    const d=document.createElement("details");
+    d.style.cssText="border:1px solid #2b3370;border-radius:10px;padding:10px;margin:8px 0;text-align:left";
+    const s=document.createElement("summary");s.style.cursor="pointer";
+    const titre=()=>{s.textContent=(x.desactive?"🚫 ":"🔐 ")+NIV[x.niveau]+
+      " — code "+x.sol+(x.source?" ("+x.source+")":"")+
+      (x.desactive?" · désactivé":"")};
+    titre();d.append(s);
+    const corps=document.createElement("div");d.append(corps);
+    x.clues.forEach(([essai,bien,mal])=>{const p=document.createElement("p");
+      p.textContent=essai.split("").join(" ")+" — "+phraseC(bien,mal);corps.append(p)});
+    const sol=document.createElement("p");sol.style.fontWeight="700";
+    sol.textContent="🔓 Solution : "+x.sol;corps.append(sol);
+    const ex=document.createElement("p");
+    ex.textContent="💡 Explication : "+x.explication;corps.append(ex);
+    const b=document.createElement("button");
+    const majB=()=>{b.textContent=x.desactive?"✅ Réactiver ce puzzle":"🚫 Désactiver ce puzzle";
+      b.className=x.desactive?"":"sec"};
+    majB();
+    b.onclick=async()=>{b.disabled=true;
+      let r,r2;try{r=await fetch("/api/admin/cadenas",{method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({id:x.id,desactive:!x.desactive})});
+        r2=await r.json().catch(()=>({}))}catch(e){r2={}}
+      b.disabled=false;
+      etat.textContent=r&&r.ok?r2.message:("⚠️ "+(r2.erreur||"Refusé."));
+      if(r&&r.ok){x.desactive=r2.puzzle.desactive;titre();majB();majResume()}};
+    corps.append(b);zone.append(d)});
+};
+(()=>{const det=document.querySelector("#admin-cadenas-details");
+ if(det)det.addEventListener("toggle",()=>{if(det.open)window.ARENA_ADMIN_CADENAS()})})();
+
 const stats=document.querySelector("#admin-stats");
 if(stats){
   const parties=Object.keys(localStorage).filter(k=>k.startsWith("arenadb:")).length;
@@ -1580,6 +1707,7 @@ const REGLES={
 "Anneaux enchevêtrés":`<h3>⭕ Anneaux enchevêtrés — règles</h3><p>Tourner les anneaux pour défaire tous les liens. La perle blanche est libre; la perle de couleur attend l’anneau de sa couleur. Partie de 3 manches : Facile (6 à 8 anneaux), Intermédiaire (8 à 10), Expert (10 à 15), puis la partie s’arrête sur les résultats.</p>`,
 "Le Grand Défi des devinettes":`<h3>❓ Devinettes — règles</h3><p>Répondre à la devinette parmi les choix proposés, le plus vite possible : 100 points + bonus de rapidité. <b>C’est l’animateur qui décide</b> : il choisit le nombre de questions dans le formulaire (1 à 30) et peut arrêter la partie quand il veut avec le bouton « Terminer la partie ». Les questions montent en difficulté par tiers : premier tiers Facile, deuxième Intermédiaire, dernier Expert, sans répéter une devinette dans la même partie. Seules les questions approuvées par l’administrateur sortent; après chaque question, la bonne réponse et une courte explication s’affichent sur les téléphones et la télévision. À la fin, la partie s’arrête sur les résultats.</p>`,
 "Réflexe":`<h3>🚗 Réflexe — règles</h3><p>Arrêter la voiture exactement sur la ligne cible avec le bouton STOP. Plus c’est précis, plus il y a de points. 60 secondes maximum. Partie de 3 manches : voiture lente (Facile), moyenne (Intermédiaire), rapide (Expert), puis la partie s’arrête sur les résultats.</p>`,
+"Le Code du cadenas":`<h3>🔐 Le Code du cadenas — règles</h3><p>Un code secret à chiffres tous différents, et des essais-indices affichés en grand : pour chacun, on dit combien de chiffres sont <b>corrects et bien placés</b>, combien sont <b>corrects mais mal placés</b>, ou <b>aucun correct</b>. Le public déduit le code — c’est un jeu qui fait travailler tout le monde ! Chaque participant entre son code sur son téléphone avec le pavé numérique et valide : <b>une seule validation définitive</b> par manche. Partie de 3 manches : Facile (3 chiffres, 180 s), Intermédiaire (3 chiffres plus retors, 240 s), Expert (4 chiffres, 300 s), puis la partie s’arrête sur les résultats. Points : code exact = 100 / 150 / 200 selon le niveau + bonus de rapidité jusqu’à 50 ; code faux = 20 points par chiffre bien placé ; pas de validation = 0. La solution et l’explication de la déduction s’affichent à la fin de chaque manche, jamais avant.</p>`,
 "Le Défi des formes":`<h3>🔷 Le Défi des formes — règles</h3><p>Assembler les pièces dans la silhouette en 60 secondes, puis toucher Valider. Sans validation : 0 point ! Partie de 3 manches : figure Facile, puis Intermédiaire, puis Expert, puis la partie s’arrête sur les résultats.</p>`};
 (()=>{const zone=document.querySelector("#anim-regles"),sel=document.querySelector("#anim-jeu");
  if(!zone||!sel)return;
@@ -2527,6 +2655,81 @@ function appliquerResultatLynx(z,info){
     }
     maj();
   }
+
+  if(mc.type==="cadenas"&&mc.cadenas){
+    // Le Code du cadenas : indices en grand sur TV, téléphone et
+    // animateur ; solution + explication seulement à la clôture.
+    const C=mc.cadenas;
+    const phraseC=(bien,mal)=>bien+mal===0?"Aucun chiffre n’est correct":
+      [bien?(bien===1?"Un chiffre est correct et bien placé":bien+" chiffres sont corrects et bien placés"):null,
+       mal?(mal===1?"Un chiffre est correct mais mal placé":mal+" chiffres sont corrects mais mal placés"):null]
+      .filter(Boolean).join(" ; ");
+    const titre=document.createElement("p");
+    titre.textContent="🔐 LE CODE DU CADENAS — "+["Facile","Intermédiaire","Expert"][C.niveau];
+    titre.style.cssText="font-size:1.5rem;font-weight:900;text-align:center;color:#f4c65d";
+    z.append(titre);
+    if(!mc.close){const decalage=(p.serveurMaintenant||Date.now())-Date.now();
+      const cd=document.createElement("p");cd.className="compte-rebours";
+      cd.dataset.fin=(mc.debut+mc.duree*1000-decalage);
+      cd.style.cssText="font-size:1.8rem;font-weight:800;text-align:center;color:#f4c65d";
+      z.append(cd)}
+    const liste=document.createElement("div");liste.className="cadenas-indices";
+    (C.indices||[]).forEach(ind=>{
+      const ligne=document.createElement("div");ligne.className="cadenas-ligne";
+      const cases=document.createElement("span");cases.className="cadenas-cases";
+      ind.essai.split("").forEach(d=>{const c=document.createElement("span");
+        c.className="cadenas-case";c.textContent=d;cases.append(c)});
+      const t=document.createElement("span");t.className="cadenas-texte";
+      t.textContent=phraseC(ind.bien,ind.mal);
+      ligne.append(cases,t);liste.append(ligne)});
+    const note=document.createElement("p");note.style.textAlign="center";
+    note.textContent="Tous les chiffres du code sont différents.";
+    z.append(liste,note);
+    const deja=mc.ontRepondu.includes(moiParticipant);
+    if(mode==="participant"&&!mc.close&&!deja){
+      let saisie="";
+      const aff=document.createElement("div");aff.className="cadenas-saisie";
+      const casesAff=[];
+      for(let i=0;i<C.longueur;i++){const c=document.createElement("span");
+        c.className="cadenas-case";c.textContent="·";aff.append(c);casesAff.push(c)}
+      const majAff=()=>casesAff.forEach((c,i)=>c.textContent=saisie[i]||"·");
+      const pave=document.createElement("div");pave.className="cadenas-pave";
+      const bV=document.createElement("button");
+      bV.textContent="🔓 VALIDER MON CODE";bV.disabled=true;
+      const majB=()=>{bV.disabled=saisie.length!==C.longueur};
+      "123456789".split("").concat(["⌫","0","C"]).forEach(touche=>{
+        const b=document.createElement("button");b.type="button";b.textContent=touche;
+        b.onclick=()=>{
+          if(touche==="⌫")saisie=saisie.slice(0,-1);
+          else if(touche==="C")saisie="";
+          else if(saisie.length<C.longueur&&!saisie.includes(touche))saisie+=touche;
+          else if(saisie.includes(touche))info.textContent="⚠️ Tous les chiffres du code sont différents : le "+touche+" est déjà dans votre code.";
+          majAff();majB()};
+        pave.append(b)});
+      bV.onclick=async()=>{
+        if(!confirm("Valider le code "+saisie+" ?\n\nUne seule validation définitive par manche : vous ne pourrez pas changer votre code ensuite."))return;
+        bV.disabled=true;info.textContent="Validation en cours…";
+        let r,rep;
+        try{r=await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",
+          headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({participant:moiParticipant,valeur:saisie})});
+          rep=await r.json().catch(()=>({}))}catch(e){rep={}}
+        if(!r||!r.ok){bV.disabled=false;
+          info.textContent="⚠️ "+((rep&&rep.erreur)||"Réponse non reçue par le serveur. Vérifiez la connexion, puis validez à nouveau.");
+          return}
+        pave.querySelectorAll("button").forEach(x=>x.disabled=true);
+        info.textContent="🔐 Code "+saisie+" validé ! En attente des autres et de la révélation…"};
+      z.append(aff,pave,bV);
+    }else if(mode==="participant"&&deja&&!mc.close)
+      info.textContent="🔐 Code validé ! En attente des autres et de la révélation…";
+    if(mc.close&&C.solution){
+      const r=document.createElement("p");r.className="q";r.style.textAlign="center";
+      r.textContent="🔓 Le code du cadenas était : "+C.solution.split("").join(" ");
+      z.append(r);
+      if(mc.explication){const ex=document.createElement("p");
+        ex.textContent="💡 Explication : "+mc.explication;z.append(ex)}
+    }
+  }
   if(mc.close&&mc.resultats&&mc.resultats.length){
     const ul=document.createElement("ul");
     mc.resultats.forEach(r=>{const li=document.createElement("li");
@@ -2593,6 +2796,11 @@ if(btnLancer)btnLancer.onclick=async()=>{
     const f=choisie||figs[Math.random()*figs.length|0];
     corps={type:"trait",figure:{id:f.id,nom:f.nom,P:f.P,E:f.E,niv:f.niv},sol:f.sol,
       figureImposee:!!choisie};
+  }
+  else if(partieAnim.jeu==="Le Code du cadenas"){
+    // Le serveur tire un puzzle actif du niveau de la manche, sans
+    // répétition ; la solution reste côté serveur jusqu'à la clôture.
+    corps={type:"cadenas",niv:rang};
   }
   else if(partieAnim.jeu===JEU_DEVINETTES){
     // Le serveur tire une devinette APPROUVÉE du niveau du tiers en

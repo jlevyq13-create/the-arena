@@ -94,6 +94,9 @@ async function chargerEtatDurable() {
       banqueDevinettes = fusion.questions;
       nettoyageDoublonsDevinettesFait = true;
     }
+    if (lignes.cadenas && Array.isArray(lignes.cadenas.desactives))
+      cadenasDesactives = new Set(lignes.cadenas.desactives.filter(id =>
+        CADENAS_BANQUE.some(x => x.id === id)));
     stockageDurable = true;
     // Amorçage : si la base est neuve, y déposer l'état actuel (fichiers).
     if (!lignes.parties) ecrireDurable("parties", parties);
@@ -102,6 +105,7 @@ async function chargerEtatDurable() {
     // en attente y entrent dès le premier démarrage après déploiement).
     ecrireDurable("devinettes", { questions: banqueDevinettes,
       nettoyageDoublons: DEVINETTES_NETTOYAGE_DOUBLONS });
+    ecrireDurable("cadenas", { desactives: [...cadenasDesactives] });
     console.log("Stockage : Postgres durable (DATABASE_URL présent) — " +
       Object.keys(parties).length + " session(s), " +
       comptes.utilisateurs.length + " compte(s) chargés.");
@@ -268,6 +272,40 @@ function sauvegarderDevinettes() {
 }
 const devinettesApprouvees = () => banqueDevinettes.filter(x => x.etat === "approuvee");
 
+// --- Le Code du cadenas (nouveau jeu de Jean, 2027-01-01, d'après sa
+// photo « Quel est le code du cadenas ? ») : code secret à chiffres
+// tous différents, essais-indices (bien placés / mal placés / aucun),
+// le public déduit. Banque de 30 puzzles (10 par niveau) à solution
+// UNIQUE vérifiée par programme exhaustive (toutes les combinaisons de
+// chiffres différents) ; le puzzle de la photo de Jean (490) est le
+// premier, identifié. L'administrateur peut lire la banque et
+// désactiver un puzzle ; désactivations persistées (Neon/fichier).
+const CADENAS_BANQUE = [{"id": "cadenas-jean", "niveau": 0, "source": "Photo de Jean, 2027-01-01", "sol": "490", "clues": [["580", 1, 0], ["245", 0, 1], ["629", 0, 1], ["691", 1, 0], ["235", 0, 0]], "explication": "235 : aucun bon, donc ni 2, ni 3, ni 5. Dans 245, le seul bon chiffre est donc le 4, mal placé : le 4 n'est pas en 2e position. Dans 629, le seul bon est le 9, mal placé : le 9 n'est pas en 3e. Dans 691, un chiffre est bien placé : ce ne peut pas être le 6 (sinon 629 aurait aussi un bien placé), donc c'est le 9 en 2e position. Dans 580, un chiffre est bien placé : ni le 5 (éliminé), ni le 8 en 2e (c'est le 9), donc le 0 est en 3e. Il reste le 4 pour la 1re position : le code est 490."}, {"id": "cadenas-f1", "niveau": 0, "sol": "517", "clues": [["213", 1, 0], ["128", 0, 1], ["607", 1, 0], ["548", 1, 0], ["246", 0, 0]], "explication": "Par élimination : 213 (un chiffre est correct et bien placé) ne laisse que 126 codes possibles ; 607 (un chiffre est correct et bien placé) ne laisse que 24 codes possibles ; 548 (un chiffre est correct et bien placé) ne laisse que 6 codes possibles ; 128 (un chiffre est correct mais mal placé) ne laisse que 2 codes possibles ; 246 (aucun chiffre n'est correct) ne laisse que 1 code possible. Le seul code restant est 517."}, {"id": "cadenas-f2", "niveau": 0, "sol": "679", "clues": [["127", 0, 1], ["073", 1, 0], ["910", 0, 1], ["094", 0, 1], ["285", 0, 0]], "explication": "Par élimination : 073 (un chiffre est correct et bien placé) ne laisse que 126 codes possibles ; 094 (un chiffre est correct mais mal placé) ne laisse que 30 codes possibles ; 910 (un chiffre est correct mais mal placé) ne laisse que 6 codes possibles ; 127 (un chiffre est correct mais mal placé) ne laisse que 3 codes possibles ; 285 (aucun chiffre n'est correct) ne laisse que 1 code possible. Le seul code restant est 679."}, {"id": "cadenas-f3", "niveau": 0, "sol": "075", "clues": [["019", 1, 0], ["457", 0, 2], ["579", 1, 1], ["542", 0, 1], ["632", 0, 0]], "explication": "Par élimination : 579 (un chiffre est correct et bien placé ; un chiffre est correct mais mal placé) ne laisse que 42 codes possibles ; 457 (2 chiffres sont corrects mais mal placés) ne laisse que 9 codes possibles ; 019 (un chiffre est correct et bien placé) ne laisse que 2 codes possibles ; 542 (un chiffre est correct mais mal placé) ne laisse que 1 code possible. Le seul code restant est 075."}, {"id": "cadenas-f4", "niveau": 0, "sol": "319", "clues": [["579", 1, 0], ["642", 0, 0], ["781", 0, 1], ["365", 1, 0], ["896", 0, 1]], "explication": "Par élimination : 579 (un chiffre est correct et bien placé) ne laisse que 126 codes possibles ; 365 (un chiffre est correct et bien placé) ne laisse que 15 codes possibles ; 896 (un chiffre est correct mais mal placé) ne laisse que 5 codes possibles ; 781 (un chiffre est correct mais mal placé) ne laisse que 1 code possible. Le seul code restant est 319."}, {"id": "cadenas-f5", "niveau": 0, "sol": "360", "clues": [["091", 0, 1], ["349", 1, 0], ["258", 0, 0], ["546", 0, 1], ["134", 0, 1]], "explication": "Par élimination : 349 (un chiffre est correct et bien placé) ne laisse que 126 codes possibles ; 546 (un chiffre est correct mais mal placé) ne laisse que 30 codes possibles ; 258 (aucun chiffre n'est correct) ne laisse que 9 codes possibles ; 091 (un chiffre est correct mais mal placé) ne laisse que 3 codes possibles ; 134 (un chiffre est correct mais mal placé) ne laisse que 1 code possible. Le seul code restant est 360."}, {"id": "cadenas-f6", "niveau": 0, "sol": "461", "clues": [["170", 0, 1], ["269", 1, 0], ["237", 0, 0], ["326", 0, 1], ["094", 0, 1]], "explication": "Par élimination : 269 (un chiffre est correct et bien placé) ne laisse que 126 codes possibles ; 237 (aucun chiffre n'est correct) ne laisse que 40 codes possibles ; 094 (un chiffre est correct mais mal placé) ne laisse que 12 codes possibles ; 170 (un chiffre est correct mais mal placé) ne laisse que 3 codes possibles ; 326 (un chiffre est correct mais mal placé) ne laisse que 1 code possible. Le seul code restant est 461."}, {"id": "cadenas-f7", "niveau": 0, "sol": "379", "clues": [["859", 1, 0], ["807", 0, 1], ["150", 0, 0], ["892", 0, 1], ["538", 0, 1]], "explication": "Par élimination : 859 (un chiffre est correct et bien placé) ne laisse que 126 codes possibles ; 807 (un chiffre est correct mais mal placé) ne laisse que 30 codes possibles ; 150 (aucun chiffre n'est correct) ne laisse que 8 codes possibles ; 538 (un chiffre est correct mais mal placé) ne laisse que 1 code possible. Le seul code restant est 379."}, {"id": "cadenas-f8", "niveau": 0, "sol": "145", "clues": [["589", 0, 1], ["941", 1, 1], ["489", 0, 1], ["937", 0, 0], ["934", 0, 1]], "explication": "Par élimination : 941 (un chiffre est correct et bien placé ; un chiffre est correct mais mal placé) ne laisse que 42 codes possibles ; 937 (aucun chiffre n'est correct) ne laisse que 10 codes possibles ; 589 (un chiffre est correct mais mal placé) ne laisse que 3 codes possibles ; 489 (un chiffre est correct mais mal placé) ne laisse que 1 code possible. Le seul code restant est 145."}, {"id": "cadenas-f9", "niveau": 0, "sol": "897", "clues": [["970", 0, 2], ["137", 1, 0], ["741", 0, 1], ["506", 0, 0], ["294", 1, 0]], "explication": "Par élimination : 970 (2 chiffres sont corrects mais mal placés) ne laisse que 63 codes possibles ; 506 (aucun chiffre n'est correct) ne laisse que 15 codes possibles ; 137 (un chiffre est correct et bien placé) ne laisse que 3 codes possibles ; 294 (un chiffre est correct et bien placé) ne laisse que 1 code possible. Le seul code restant est 897."}, {"id": "cadenas-i1", "niveau": 1, "sol": "541", "clues": [["743", 1, 0], ["652", 0, 1], ["463", 0, 1], ["579", 1, 0], ["710", 0, 1]], "explication": "Par élimination : 743 (un chiffre est correct et bien placé) ne laisse que 126 codes possibles ; 579 (un chiffre est correct et bien placé) ne laisse que 15 codes possibles ; 710 (un chiffre est correct mais mal placé) ne laisse que 4 codes possibles ; 652 (un chiffre est correct mais mal placé) ne laisse que 2 codes possibles ; 463 (un chiffre est correct mais mal placé) ne laisse que 1 code possible. Le seul code restant est 541."}, {"id": "cadenas-i2", "niveau": 1, "sol": "157", "clues": [["586", 0, 1], ["807", 1, 0], ["531", 0, 2], ["073", 0, 1], ["520", 0, 1]], "explication": "Par élimination : 531 (2 chiffres sont corrects mais mal placés) ne laisse que 63 codes possibles ; 807 (un chiffre est correct et bien placé) ne laisse que 9 codes possibles ; 073 (un chiffre est correct mais mal placé) ne laisse que 2 codes possibles ; 520 (un chiffre est correct mais mal placé) ne laisse que 1 code possible. Le seul code restant est 157."}, {"id": "cadenas-i3", "niveau": 1, "sol": "450", "clues": [["156", 1, 0], ["954", 1, 1], ["541", 0, 2], ["023", 0, 1], ["275", 0, 1]], "explication": "Par élimination : 954 (un chiffre est correct et bien placé ; un chiffre est correct mais mal placé) ne laisse que 42 codes possibles ; 541 (2 chiffres sont corrects mais mal placés) ne laisse que 9 codes possibles ; 023 (un chiffre est correct mais mal placé) ne laisse que 2 codes possibles ; 275 (un chiffre est correct mais mal placé) ne laisse que 1 code possible. Le seul code restant est 450."}, {"id": "cadenas-i4", "niveau": 1, "sol": "496", "clues": [["742", 0, 1], ["650", 0, 1], ["409", 1, 1], ["354", 0, 1], ["632", 0, 1]], "explication": "Par élimination : 409 (un chiffre est correct et bien placé ; un chiffre est correct mais mal placé) ne laisse que 42 codes possibles ; 632 (un chiffre est correct mais mal placé) ne laisse que 12 codes possibles ; 742 (un chiffre est correct mais mal placé) ne laisse que 5 codes possibles ; 354 (un chiffre est correct mais mal placé) ne laisse que 2 codes possibles ; 650 (un chiffre est correct mais mal placé) ne laisse que 1 code possible. Le seul code restant est 496."}, {"id": "cadenas-i5", "niveau": 1, "sol": "032", "clues": [["265", 0, 1], ["423", 0, 2], ["438", 1, 0], ["357", 0, 1], ["607", 0, 1]], "explication": "Par élimination : 423 (2 chiffres sont corrects mais mal placés) ne laisse que 63 codes possibles ; 438 (un chiffre est correct et bien placé) ne laisse que 12 codes possibles ; 265 (un chiffre est correct mais mal placé) ne laisse que 4 codes possibles ; 607 (un chiffre est correct mais mal placé) ne laisse que 2 codes possibles ; 357 (un chiffre est correct mais mal placé) ne laisse que 1 code possible. Le seul code restant est 032."}, {"id": "cadenas-i6", "niveau": 1, "sol": "430", "clues": [["352", 0, 1], ["468", 1, 0], ["609", 0, 1], ["632", 1, 0], ["541", 0, 1]], "explication": "Par élimination : 468 (un chiffre est correct et bien placé) ne laisse que 126 codes possibles ; 632 (un chiffre est correct et bien placé) ne laisse que 15 codes possibles ; 609 (un chiffre est correct mais mal placé) ne laisse que 4 codes possibles ; 541 (un chiffre est correct mais mal placé) ne laisse que 2 codes possibles ; 352 (un chiffre est correct mais mal placé) ne laisse que 1 code possible. Le seul code restant est 430."}, {"id": "cadenas-i7", "niveau": 1, "sol": "502", "clues": [["930", 0, 1], ["310", 0, 1], ["785", 0, 1], ["518", 1, 0], ["207", 1, 1]], "explication": "Par élimination : 207 (un chiffre est correct et bien placé ; un chiffre est correct mais mal placé) ne laisse que 42 codes possibles ; 518 (un chiffre est correct et bien placé) ne laisse que 6 codes possibles ; 310 (un chiffre est correct mais mal placé) ne laisse que 2 codes possibles ; 785 (un chiffre est correct mais mal placé) ne laisse que 1 code possible. Le seul code restant est 502."}, {"id": "cadenas-i8", "niveau": 1, "sol": "901", "clues": [["804", 1, 0], ["496", 0, 1], ["531", 1, 0], ["309", 1, 1], ["204", 1, 0]], "explication": "Par élimination : 309 (un chiffre est correct et bien placé ; un chiffre est correct mais mal placé) ne laisse que 42 codes possibles ; 531 (un chiffre est correct et bien placé) ne laisse que 6 codes possibles ; 804 (un chiffre est correct et bien placé) ne laisse que 2 codes possibles ; 204 (un chiffre est correct et bien placé) ne laisse que 1 code possible. Le seul code restant est 901."}, {"id": "cadenas-i9", "niveau": 1, "sol": "041", "clues": [["208", 0, 1], ["971", 1, 0], ["429", 0, 1], ["642", 1, 0], ["845", 1, 0]], "explication": "Par élimination : 971 (un chiffre est correct et bien placé) ne laisse que 126 codes possibles ; 642 (un chiffre est correct et bien placé) ne laisse que 24 codes possibles ; 845 (un chiffre est correct et bien placé) ne laisse que 6 codes possibles ; 208 (un chiffre est correct mais mal placé) ne laisse que 2 codes possibles ; 429 (un chiffre est correct mais mal placé) ne laisse que 1 code possible. Le seul code restant est 041."}, {"id": "cadenas-i10", "niveau": 1, "sol": "735", "clues": [["386", 0, 1], ["915", 1, 0], ["978", 0, 1], ["843", 0, 1], ["467", 0, 1]], "explication": "Par élimination : 915 (un chiffre est correct et bien placé) ne laisse que 126 codes possibles ; 978 (un chiffre est correct mais mal placé) ne laisse que 30 codes possibles ; 843 (un chiffre est correct mais mal placé) ne laisse que 7 codes possibles ; 386 (un chiffre est correct mais mal placé) ne laisse que 1 code possible. Le seul code restant est 735."}, {"id": "cadenas-e1", "niveau": 2, "sol": "3219", "clues": [["7625", 0, 1], ["6275", 1, 0], ["4730", 0, 1], ["9024", 0, 2], ["5890", 0, 1], ["7528", 0, 1]], "explication": "Par élimination : 6275 (un chiffre est correct et bien placé) ne laisse que 480 codes possibles ; 4730 (un chiffre est correct mais mal placé) ne laisse que 126 codes possibles ; 5890 (un chiffre est correct mais mal placé) ne laisse que 26 codes possibles ; 9024 (2 chiffres sont corrects mais mal placés) ne laisse que 6 codes possibles ; 7528 (un chiffre est correct mais mal placé) ne laisse que 1 code possible. Le seul code restant est 3219."}, {"id": "cadenas-e2", "niveau": 2, "sol": "4821", "clues": [["8643", 0, 2], ["8059", 0, 1], ["8234", 0, 3], ["9802", 1, 1], ["8729", 1, 1], ["7039", 0, 0]], "explication": "Par élimination : 8234 (3 chiffres sont corrects mais mal placés) ne laisse que 264 codes possibles ; 7039 (aucun chiffre n'est correct) ne laisse que 33 codes possibles ; 8729 (un chiffre est correct et bien placé ; un chiffre est correct mais mal placé) ne laisse que 9 codes possibles ; 9802 (un chiffre est correct et bien placé ; un chiffre est correct mais mal placé) ne laisse que 3 codes possibles ; 8643 (2 chiffres sont corrects mais mal placés) ne laisse que 2 codes possibles ; 8059 (un chiffre est correct mais mal placé) ne laisse que 1 code possible. Le seul code restant est 4821."}, {"id": "cadenas-e3", "niveau": 2, "sol": "4751", "clues": [["7058", 1, 1], ["2503", 0, 1], ["7029", 0, 1], ["1289", 0, 1], ["6387", 0, 1], ["3024", 0, 1]], "explication": "Par élimination : 7058 (un chiffre est correct et bien placé ; un chiffre est correct mais mal placé) ne laisse que 720 codes possibles ; 7029 (un chiffre est correct mais mal placé) ne laisse que 144 codes possibles ; 1289 (un chiffre est correct mais mal placé) ne laisse que 39 codes possibles ; 6387 (un chiffre est correct mais mal placé) ne laisse que 5 codes possibles ; 2503 (un chiffre est correct mais mal placé) ne laisse que 1 code possible. Le seul code restant est 4751."}, {"id": "cadenas-e4", "niveau": 2, "sol": "7491", "clues": [["1620", 0, 1], ["1708", 0, 2], ["0724", 0, 2], ["4067", 0, 2], ["0981", 1, 1], ["7986", 1, 1]], "explication": "Par élimination : 0981 (un chiffre est correct et bien placé ; un chiffre est correct mais mal placé) ne laisse que 720 codes possibles ; 0724 (2 chiffres sont corrects mais mal placés) ne laisse que 132 codes possibles ; 1620 (un chiffre est correct mais mal placé) ne laisse que 28 codes possibles ; 4067 (2 chiffres sont corrects mais mal placés) ne laisse que 6 codes possibles ; 1708 (2 chiffres sont corrects mais mal placés) ne laisse que 2 codes possibles ; 7986 (un chiffre est correct et bien placé ; un chiffre est correct mais mal placé) ne laisse que 1 code possible. Le seul code restant est 7491."}, {"id": "cadenas-e5", "niveau": 2, "sol": "5948", "clues": [["1309", 0, 1], ["1259", 0, 2], ["0981", 1, 1], ["2901", 1, 0], ["1438", 1, 1], ["2987", 1, 1]], "explication": "Par élimination : 2901 (un chiffre est correct et bien placé) ne laisse que 480 codes possibles ; 1438 (un chiffre est correct et bien placé ; un chiffre est correct mais mal placé) ne laisse que 66 codes possibles ; 0981 (un chiffre est correct et bien placé ; un chiffre est correct mais mal placé) ne laisse que 12 codes possibles ; 1259 (2 chiffres sont corrects mais mal placés) ne laisse que 2 codes possibles ; 1309 (un chiffre est correct mais mal placé) ne laisse que 1 code possible. Le seul code restant est 5948."}, {"id": "cadenas-e6", "niveau": 2, "sol": "3501", "clues": [["4895", 0, 1], ["2518", 1, 1], ["1649", 0, 1], ["2643", 0, 1], ["3975", 1, 1], ["6078", 0, 1]], "explication": "Par élimination : 2518 (un chiffre est correct et bien placé ; un chiffre est correct mais mal placé) ne laisse que 720 codes possibles ; 3975 (un chiffre est correct et bien placé ; un chiffre est correct mais mal placé) ne laisse que 90 codes possibles ; 4895 (un chiffre est correct mais mal placé) ne laisse que 18 codes possibles ; 1649 (un chiffre est correct mais mal placé) ne laisse que 5 codes possibles ; 2643 (un chiffre est correct mais mal placé) ne laisse que 1 code possible. Le seul code restant est 3501."}, {"id": "cadenas-e7", "niveau": 2, "sol": "4571", "clues": [["5428", 0, 2], ["8293", 0, 0], ["2703", 0, 1], ["4013", 1, 1], ["7283", 0, 1], ["5183", 0, 2]], "explication": "Par élimination : 8293 (aucun chiffre n'est correct) ne laisse que 360 codes possibles ; 4013 (un chiffre est correct et bien placé ; un chiffre est correct mais mal placé) ne laisse que 72 codes possibles ; 5183 (2 chiffres sont corrects mais mal placés) ne laisse que 20 codes possibles ; 5428 (2 chiffres sont corrects mais mal placés) ne laisse que 6 codes possibles ; 2703 (un chiffre est correct mais mal placé) ne laisse que 2 codes possibles ; 7283 (un chiffre est correct mais mal placé) ne laisse que 1 code possible. Le seul code restant est 4571."}, {"id": "cadenas-e8", "niveau": 2, "sol": "1823", "clues": [["0937", 0, 1], ["1395", 1, 1], ["8514", 0, 2], ["4296", 0, 1], ["5427", 1, 0], ["3018", 0, 3]], "explication": "Par élimination : 3018 (3 chiffres sont corrects mais mal placés) ne laisse que 264 codes possibles ; 5427 (un chiffre est correct et bien placé) ne laisse que 44 codes possibles ; 1395 (un chiffre est correct et bien placé ; un chiffre est correct mais mal placé) ne laisse que 8 codes possibles ; 0937 (un chiffre est correct mais mal placé) ne laisse que 3 codes possibles ; 8514 (2 chiffres sont corrects mais mal placés) ne laisse que 1 code possible. Le seul code restant est 1823."}, {"id": "cadenas-e9", "niveau": 2, "sol": "2381", "clues": [["0187", 1, 1], ["1450", 0, 1], ["3578", 0, 2], ["5826", 0, 2], ["8923", 0, 3], ["5408", 0, 1]], "explication": "Par élimination : 8923 (3 chiffres sont corrects mais mal placés) ne laisse que 264 codes possibles ; 0187 (un chiffre est correct et bien placé ; un chiffre est correct mais mal placé) ne laisse que 36 codes possibles ; 3578 (2 chiffres sont corrects mais mal placés) ne laisse que 12 codes possibles ; 1450 (un chiffre est correct mais mal placé) ne laisse que 4 codes possibles ; 5826 (2 chiffres sont corrects mais mal placés) ne laisse que 1 code possible. Le seul code restant est 2381."}, {"id": "cadenas-e10", "niveau": 2, "sol": "0278", "clues": [["9621", 0, 1], ["2384", 0, 2], ["5174", 1, 0], ["4385", 0, 1], ["8439", 0, 1], ["4860", 0, 2]], "explication": "Par élimination : 5174 (un chiffre est correct et bien placé) ne laisse que 480 codes possibles ; 2384 (2 chiffres sont corrects mais mal placés) ne laisse que 99 codes possibles ; 4860 (2 chiffres sont corrects mais mal placés) ne laisse que 23 codes possibles ; 9621 (un chiffre est correct mais mal placé) ne laisse que 6 codes possibles ; 4385 (un chiffre est correct mais mal placé) ne laisse que 2 codes possibles ; 8439 (un chiffre est correct mais mal placé) ne laisse que 1 code possible. Le seul code restant est 0278."}];
+const FICHIER_CADENAS = path.join(process.env.ARENA_DATA_DIR || path.join(__dirname, "data"), "cadenas.json");
+let cadenasDesactives = new Set();
+try {
+  const stocke = JSON.parse(fs.readFileSync(FICHIER_CADENAS, "utf8"));
+  if (stocke && Array.isArray(stocke.desactives))
+    cadenasDesactives = new Set(stocke.desactives.filter(id =>
+      CADENAS_BANQUE.some(x => x.id === id)));
+} catch (e) {}
+function sauvegarderCadenas() {
+  let fichierOk = false;
+  for (let essai = 0; essai < 3 && !fichierOk; essai++) {
+    try {
+      fs.mkdirSync(path.dirname(FICHIER_CADENAS), { recursive: true });
+      const tmp = FICHIER_CADENAS + ".tmp";
+      fs.writeFileSync(tmp, JSON.stringify({ desactives: [...cadenasDesactives] }));
+      fs.renameSync(tmp, FICHIER_CADENAS);
+      fichierOk = true;
+    } catch (e) { console.error("Sauvegarde du cadenas impossible :", e.message); }
+  }
+  ecrireDurable("cadenas", { desactives: [...cadenasDesactives] });
+  return fichierOk || stockageDurable;
+}
+const cadenasActifs = niveau => CADENAS_BANQUE.filter(x =>
+  x.niveau === niveau && !cadenasDesactives.has(x.id));
+
 // Premium avec date d'expiration : l'admin peut accorder 1 mois ou
 // 1 an à la main en attendant le vrai paiement. Expiré = retour gratuit.
 function premiumActif(u) {
@@ -414,7 +452,8 @@ function amorcerProprietaire() {
 const NIVEAUX = ["Facile", "Intermédiaire", "Expert"];
 const JEUX_3_MANCHES = new Set(["Réflexe",
   "L’Espion", "L’Œil de Lynx", "Le Trait impossible", "Anneaux enchevêtrés",
-  "Mon Correspondant", "Le Défi des formes", "Son Mystère"]);
+  "Mon Correspondant", "Le Défi des formes", "Son Mystère",
+  "Le Code du cadenas"]);
 // Exception demandée par Jean (2027-01-01) : aux Devinettes, c'est
 // l'animateur qui décide combien de questions il pose et quand il arrête.
 // La partie compte le nombre de questions choisi (1 à 30, défaut 10),
@@ -607,6 +646,16 @@ function vuePublique(p) {
         Object.entries(mc.etats).map(([id, e]) => [id, {
           trouves: e.trouves, meilleur: e.meilleur || 0, erreurs: e.erreurs || 0,
           fini: e.fini, reussi: e.reussi, temps: e.temps }]));
+    }
+    if (mc.type === "cadenas") {
+      // Indices publics en grand ; la solution et l'explication ne
+      // sortent qu'à la clôture, jamais avant.
+      v.mancheEnCours.cadenas = { niveau: mc.niv, longueur: mc.longueur,
+        indices: mc.indices };
+      if (mc.close) {
+        v.mancheEnCours.cadenas.solution = mc.solution;
+        v.mancheEnCours.explication = mc.explication;
+      }
     }
     if (mc.type === "son") {
       v.mancheEnCours.son = mc.defi;
@@ -1109,6 +1158,40 @@ async function api(req, res, url) {
           : "en attente d’approbation.") });
   }
 
+  if (url === "/api/admin/cadenas" && req.method === "GET") {
+    // Banque du Code du cadenas, réservée au propriétaire : lire
+    // chaque puzzle, sa solution et son explication.
+    const u = utilisateurConnecte(req);
+    if (!u || u.role !== "administrateur")
+      return json(res, 403, { erreur: "Accès refusé : seul le propriétaire peut gérer les puzzles du cadenas." });
+    return json(res, 200, { puzzles: CADENAS_BANQUE.map(x =>
+      ({ ...x, desactive: cadenasDesactives.has(x.id) })),
+      niveaux: NIVEAUX,
+      comptes: { total: CADENAS_BANQUE.length,
+        actifs: CADENAS_BANQUE.length - cadenasDesactives.size,
+        desactives: cadenasDesactives.size } });
+  }
+  if (url === "/api/admin/cadenas" && req.method === "POST") {
+    // Désactiver / réactiver un puzzle, individuellement. Persisté.
+    const u = utilisateurConnecte(req);
+    if (!u || u.role !== "administrateur")
+      return json(res, 403, { erreur: "Accès refusé : seul le propriétaire peut gérer les puzzles du cadenas." });
+    const b = await corps(req);
+    const puzzle = CADENAS_BANQUE.find(x => x.id === String(b.id || ""));
+    if (!puzzle) return json(res, 404, { erreur: "Puzzle introuvable." });
+    if (b.desactive) cadenasDesactives.add(puzzle.id);
+    else cadenasDesactives.delete(puzzle.id);
+    if (!sauvegarderCadenas())
+      return json(res, 500, { erreur: "Sauvegarde impossible, réessayez." });
+    return json(res, 200, { puzzle: { ...puzzle,
+        desactive: cadenasDesactives.has(puzzle.id) },
+      message: "✅ Sauvegardé : le puzzle " + puzzle.id + " (" +
+        NIVEAUX[puzzle.niveau] + ", code " + puzzle.sol + ") est " +
+        (cadenasDesactives.has(puzzle.id)
+          ? "désactivé (jamais tiré en partie)."
+          : "actif (disponible en partie).") });
+  }
+
   if (url === "/api/parties" && req.method === "POST") {
     const proprietaire = utilisateurConnecte(req);
     if (!proprietaire) return json(res, 401, { erreur: "Connectez-vous à votre compte d’animateur pour créer un code et commencer la partie." });
@@ -1146,7 +1229,7 @@ async function api(req, res, url) {
       etat: "attente", manche: 0, lancements: 0, partieTerminee: false,
       traitLancements: 0, traitDerniereFigure: null,
       traitTerminee: false, creeeLe: new Date().toISOString(), participants: [], proprietaire: proprietaire.id,
-      inscriptionOuverte: true, historiquePartie: [], maillon: null, historiqueMaillons: [], devinettesVues: [],
+      inscriptionOuverte: true, historiquePartie: [], maillon: null, historiqueMaillons: [], devinettesVues: [], cadenasVus: [],
       // Mon Correspondant : noms déjà écrits sur les chaises, visibles de tous.
       chaises: chaisesDemandees,
     };
@@ -1309,6 +1392,7 @@ async function api(req, res, url) {
       p.chaises = nouvellesChaises;
       p.manche = 0; p.mancheEnCours = null; p.etat = "attente";
       p.devinettesVues = []; // nouvelle partie : aucune devinette répétée
+      p.cadenasVus = []; // ni puzzle du cadenas répété
       p.lancements = 0; p.partieTerminee = false;
       p.traitLancements = 0; p.traitDerniereFigure = null; p.traitTerminee = false;
     }
@@ -1538,6 +1622,40 @@ async function api(req, res, url) {
         vitesse: vitesses[p.niveau] || 8,
         duree: 60, debut: Date.now(), reponses: {}, close: false,
       };
+    } else if (b.type === "cadenas") {
+      // Le Code du cadenas : le serveur tire un puzzle actif du niveau
+      // de la manche (1 Facile 3 chiffres, 2 Intermédiaire 3 chiffres
+      // plus retors, 3 Expert 4 chiffres), sans répétition dans la
+      // partie. Solution et explication restent côté serveur jusqu'à
+      // la clôture. Temps généreux : ça demande de la réflexion.
+      if (p.jeu !== "Le Code du cadenas")
+        return json(res, 409, { erreur: "Ce défi appartient au jeu Le Code du cadenas." });
+      if (b.niv != null && b.niv !== rang) return erreurProgression();
+      p.cadenasVus = Array.isArray(p.cadenasVus) ? p.cadenasVus : [];
+      let pool = cadenasActifs(rang).filter(x => !p.cadenasVus.includes(x.id));
+      if (b.puzzleId) {
+        const demande = CADENAS_BANQUE.find(x => x.id === String(b.puzzleId));
+        if (!demande || cadenasDesactives.has(demande.id) || demande.niveau !== rang)
+          return json(res, 409, { erreur: "Ce puzzle n’est pas disponible pour cette manche (désactivé ou mauvais niveau)." });
+        if (p.cadenasVus.includes(demande.id))
+          return json(res, 409, { erreur: "Ce puzzle a déjà été joué dans cette partie." });
+        pool = [demande];
+      }
+      if (!pool.length)
+        return json(res, 409, { erreur: "Plus de puzzles du cadenas actifs pour ce niveau : réactivez-en dans l’espace administrateur." });
+      const puzzle = pool[crypto.randomInt(pool.length)];
+      p.cadenasVus.push(puzzle.id);
+      p.mancheEnCours = {
+        type: "cadenas", niv: rang, puzzleId: puzzle.id,
+        longueur: puzzle.sol.length,
+        indices: puzzle.clues.map(([essai, bien, mal]) => ({ essai, bien, mal })),
+        solution: puzzle.sol, explication: puzzle.explication,
+        question: "🔐 Le Code du cadenas (" + NIVEAUX[rang] + ") — quel est le code du cadenas ? " +
+          puzzle.sol.length + " chiffres, tous différents. Déduisez-le à partir des essais-indices, " +
+          "entrez votre code sur votre téléphone et validez : une seule validation définitive !",
+        duree: [180, 240, 300][rang],
+        debut: Date.now(), reponses: {}, close: false,
+      };
     } else if (devinettes) {
       // Devinettes : le serveur tire lui-même une question APPROUVÉE du
       // niveau du tiers en cours, sans répétition dans la partie, et
@@ -1613,7 +1731,8 @@ async function api(req, res, url) {
       programmerClotureLynx(p, p.mancheEnCours);
     } else if (p.mancheEnCours.type === "trait") {
       programmerClotureTrait(p, p.mancheEnCours);
-    } else if (devinettes && p.mancheEnCours.type === "choix") {
+    } else if ((devinettes && p.mancheEnCours.type === "choix") ||
+        p.mancheEnCours.type === "cadenas") {
       // Fin du temps de réponse : clôture automatique, puis correction
       // et explication s'affichent (jamais avant).
       const mc = p.mancheEnCours;
@@ -1786,6 +1905,28 @@ async function api(req, res, url) {
         trouves: e.trouves, meilleur: e.meilleur, erreurs: e.erreurs,
         fini: e.fini, reussi: e.reussi, close: mc.close, temps: e.temps,
         gains: mc.reponses[part.id] ? mc.reponses[part.id].gains : null });
+    }
+    if (mc.type === "cadenas") {
+      // Une seule validation définitive. Code exact : points du niveau
+      // (100/150/200) + bonus rapidité jusqu'à 50. Code faux : 20
+      // points par chiffre bien placé. Le serveur vérifie tout.
+      const code = String(b.valeur || "").trim();
+      if (!new RegExp("^\\d{" + mc.longueur + "}$").test(code) ||
+          new Set(code).size !== mc.longueur)
+        return json(res, 400, { erreur: "Entrez un code de " + mc.longueur +
+          " chiffres, tous différents." });
+      const bienPlaces = [...code].filter((d, i) => d === mc.solution[i]).length;
+      gains = code === mc.solution
+        ? [100, 150, 200][mc.niv] +
+          Math.round(50 * Math.max(0, 1 - ecoule / mc.duree))
+        : bienPlaces * 20;
+      mc.reponses[part.id] = { valeur: code, gains,
+        ecoule: Math.round(ecoule * 10) / 10 };
+      if (p.participants.length &&
+          Object.keys(mc.reponses).length >= p.participants.length)
+        cloreManche(p);
+      sauvegarder(); diffuser(p.code);
+      return json(res, 200, { recue: true, close: mc.close });
     }
     if (mc.type === "son") {
       gains = b.valeur === mc.bonne ? [50, 75, 100][mc.defi.niv] : 0;
