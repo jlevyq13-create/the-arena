@@ -340,16 +340,22 @@ function trace(f,Z,envoi,pid,redessin,solution){const NS="http://www.w3.org/2000
  const ligne=(a,b,c,w)=>n("line",{x1:f.P[a][0],y1:f.P[a][1],x2:f.P[b][0],y2:f.P[b][1],stroke:c,"stroke-width":w,"stroke-linecap":"round"});
  for(const e of f.E)ligne(...e.split("-"),"#a9b0da",.09);for(const p of f.P)n("circle",{cx:p[0],cy:p[1],r:.16,fill:"#f4c65d"});
  if(solution)f.sol.slice(1).forEach((b,i)=>{const a=f.P[f.sol[i]],c=f.P[b];n("text",{x:a[0]*.6+c[0]*.4,y:a[1]*.6+c[1]*.4,fill:"#3fe0d0","font-size":.42}).textContent=i+1});
- Z.append(svg,etat);if(!envoi)return;etat.textContent=msg||"Posez le doigt sur un point jaune et tracez sans le lever.";
- let c=null,ptr,fil;const R0=Math.min(.55,.45*Math.min(...f.E.map(e=>{const[a,b]=e.split("-");return Math.hypot(f.P[a][0]-f.P[b][0],f.P[a][1]-f.P[b][1])})));
+ Z.append(svg,etat);if(!envoi)return{effacer:()=>{}};etat.textContent=msg||"Posez le doigt sur un point jaune et tracez sans le lever.";
+ let c=null,ptr,fil;const traces=[];const R0=Math.min(.55,.45*Math.min(...f.E.map(e=>{const[a,b]=e.split("-");return Math.hypot(f.P[a][0]-f.P[b][0],f.P[a][1]-f.P[b][1])})));
  const pos=ev=>{const q=new DOMPoint(ev.clientX,ev.clientY).matrixTransform(svg.getScreenCTM().inverse());return[q.x,q.y]},pres=q=>f.P.findIndex(p=>Math.hypot(p[0]-q[0],p[1]-q[1])<R0);
- const fin=(ok,t)=>{c=null;window.DESSIN_ACTIF=false;msg=t;if(ok)envoi(ok);else{envoi("erreur");redessin()}};
- svg.onpointerdown=ev=>{const i=pres(pos(ev));if(c||i<0)return;c=[i];ptr=ev.pointerId;window.DESSIN_ACTIF=true;svg.setPointerCapture(ptr);fil=ligne(i,i,"#8b6cff",.12)};
+ // Effacer / recommencer : retire le tracé en cours de l'écran, sans
+ // pénalité et sans toucher au temps restant (règle de Jean : on peut
+ // recommencer tant que le temps reste, pas d'élimination).
+ const effacer=()=>{c=null;window.DESSIN_ACTIF=false;while(traces.length)traces.pop().remove();
+  msg="Tracé effacé. Posez le doigt sur un point jaune et recommencez !";etat.textContent=msg};
+ const fin=(ok,t)=>{c=null;window.DESSIN_ACTIF=false;msg=t;if(ok)envoi(ok);else{envoi("erreur");if(redessin)redessin()}};
+ svg.onpointerdown=ev=>{const i=pres(pos(ev));if(c||i<0)return;c=[i];ptr=ev.pointerId;window.DESSIN_ACTIF=true;svg.setPointerCapture(ptr);fil=ligne(i,i,"#8b6cff",.12);traces.push(fil)};
  svg.onpointermove=ev=>{if(!c||ev.pointerId!==ptr)return;const q=pos(ev),a=c.at(-1),i=pres(q);
   if(i>=0&&i!==a&&f.E.includes(cle(a,i))){if(c.slice(1).some((b,k)=>cle(c[k],b)===cle(a,i)))return fin(0,"Segment déjà tracé. Presque, essayez encore !");
-   c.push(i);ligne(a,i,"#3fe0d0",.2);etat.textContent=(c.length-1)+" / "+f.E.length+" segments";if(valable(f,c))return fin(c.join(),"Bravo, figure réussie !")}
+   c.push(i);traces.push(ligne(a,i,"#3fe0d0",.2));etat.textContent=(c.length-1)+" / "+f.E.length+" segments";if(valable(f,c))return fin(c.join(),"Bravo, figure réussie !")}
   const d=f.P[c.at(-1)];fil.setAttribute("x1",d[0]);fil.setAttribute("y1",d[1]);fil.setAttribute("x2",q[0]);fil.setAttribute("y2",q[1])};
- svg.onpointerup=svg.onpointercancel=ev=>{if(c&&ev.pointerId===ptr)fin(0,"Tracé interrompu. Vous pouvez recommencer !")}}
+ svg.onpointerup=svg.onpointercancel=ev=>{if(c&&ev.pointerId===ptr)fin(0,"Tracé interrompu. Vous pouvez recommencer !")};
+ return{effacer}}
 const A={R,FIG,IMPOSSIBLES,valable,trace,nom:"Le Trait impossible",
 reglages:[["niv",NIV.map((x,i)=>[i,x+" ("+FIG.filter(f=>f.niv===i).length+" figures)"]).filter(([i])=>FIG.some(f=>f.niv===i))],["fig",[[0,"Figures au hasard"],...FIG.map(f=>[f.id,"Commencer par : "+f.nom])]],["n",[[3,"3 défis"],[5,"5 défis"],[8,"8 défis"]]],["duree",[[90,"Temps normal"],[180,"Temps long"],[45,"Temps court"]]]],
 debut(S){S.m=1;S.manches=0;S.deja=[];S.tot={};S.memes=1;defi(S)},
@@ -357,7 +363,7 @@ duree:S=>S.phase==="corrige"?(S.J.some(p=>p.comp==="manuel")?1e9:5):R.duree,
 attendus:S=>S.phase==="jeu"?S.J.map(p=>p.id):[],
 ecran:S=>S.phase==="fin"?"Classement final":"Défi "+S.m+"/"+R.n+" · "+NIV[S.D.f.niv]+" · "+S.D.f.nom+(S.phase==="jeu"?" · "+Object.keys(S.rep).length+" terminés · "+Math.max(0,Math.round((R.duree-S.age)*.9))+" s":" · solution"),
 image(S){if(S.phase==="fin")return null;return{fig:S.D.f,sol:S.phase==="corrige",t:S.phase==="corrige"?S.J.filter(p=>S.gains[p.id]).map(p=>p.nom+" +"+S.gains[p.id]+" ("+Math.round(S.quand[p.id]*.9)+" s)").join(", ")||"Personne n’a réussi":""}},
-vue:S=>S.phase==="jeu"?{t:"Tracez la figure",trace:1,o:[["abandon","Abandonner"]]}:{t:S.phase==="fin"?"Partie terminée":"Regardez la solution"},
+vue:S=>S.phase==="jeu"?{t:"Tracez la figure",trace:1,o:[["effacer","EFFACER / recommencer"],["abandon","Abandonner"]]}:{t:S.phase==="fin"?"Partie terminée":"Regardez la solution"},
 valide(S,i,v){const ok=v==="abandon"||valable(S.D.f,String(v).split(",").map(Number));if(ok)S.quand[i]=S.age;else S.essais[i]=(S.essais[i]||0)+1;return ok},
 bot(S,p){if(p.comp==="hasard")return"abandon";const q={rapide:.9,lent:.8,erreurs:.3,retour:.6,coupure:.6}[p.comp]||0;return Math.random()<q?S.D.f.sol.join():"0,1,0"},
 clore(S){if(S.phase==="jeu"){S.gains={};for(const[i,v]of Object.entries(S.rep))if(v!=="abandon"){const g=100*(S.D.f.niv+1)+Math.round(50*Math.max(0,1-S.quand[i]/R.duree))-10*Math.min(3,S.essais[i]||0);S.gains[i]=g;S.tot[i]=(S.tot[i]||0)+g;S.J[i-1].score+=g}S.manches++;S.phase="corrige";return}
@@ -975,9 +981,10 @@ function dessin(){Z.replaceChildren();const d=lire();el("h2","MODE TEST (joueurs
  const p=S.J.find(p=>p.id===sel)||S.J[0];el("h2","Téléphone de "+p.nom,Z);
  choix(Z,Object.keys(COMPS).map(c=>[c,"Comportement : "+c]),p.comp,v=>{p.comp=v;p.statut="connecté";p.coupe=0;dessin()});
  if(S.lance&&S.A.bilan&&S.phase==="fin")for(const l of S.A.bilan(S))el("p",l,Z);if(S.lance){const v=S.A.vue(S,p.id);if(cle!==S.tour+":"+p.id){cle=S.tour+":"+p.id;choisis=[]}el("p",p.statut!=="connecté"?"Téléphone déconnecté":p.id in S.rep?"✓ Réponse enregistrée":v.t,Z);
-  if(p.statut==="connecté"&&!(p.id in S.rep)){const envoi=x=>{if(repondre(S,p.id,x))dessin()};
+  if(p.statut==="connecté"&&!(p.id in S.rep)){let controleTrace=null;
+   const envoi=x=>{if(x==="effacer"){if(controleTrace)controleTrace.effacer();return}if(repondre(S,p.id,x))dessin()};
    if(v.texte){const i=el("input",null,Z);i.id="saisie";i.placeholder="Votre indice";el("button","Envoyer",Z,()=>envoi(i.value.trim()))}
-   if(v.img)img(v.img,v.touche);if(v.trace)S.A.trace(S.D.f,Z,envoi,p.id,dessin);if(v.touche)el("button","Valider",Z,()=>envoi(choisis.join()));for(const[a,b]of v.o||[]){const n=el("button",b,Z,()=>envoi(a));n.className="sec";if(v.col){const[c,f,t]=window.DEVINE.COUL[a];n.style.cssText="background:"+f+";color:"+t+";min-height:72px;text-align:center"}}}}
+   if(v.img)img(v.img,v.touche);if(v.trace)controleTrace=S.A.trace(S.D.f,Z,envoi,p.id,dessin);if(v.touche)el("button","Valider",Z,()=>envoi(choisis.join()));for(const[a,b]of v.o||[]){const n=el("button",b,Z,()=>envoi(a));n.className="sec";if(v.col){const[c,f,t]=window.DEVINE.COUL[a];n.style.cssText="background:"+f+";color:"+t+";min-height:72px;text-align:center"}}}}
  el("h2","Rapports",Z);for(const r of d.r){const x=el("details",null,Z);el("summary",r.date+" · "+r.n+" joueurs · "+r.etat,x);el("p","Manches jouées : "+r.manches+". Déconnectés : "+(r.coupes.join(", ")||"aucun"),x);for(const[a,b]of r.tests)el("p",a+" : "+b,x)}
  el("button","Effacer les rapports de simulation",Z,()=>{ecrire({n:d.n,r:[]});dessin()}).className="sec"}
 setInterval(()=>{if(!S||!S.lance||pause||Z.parentNode.hidden||S.phase==="fin")return;
@@ -1651,18 +1658,41 @@ function appliquerResultatLynx(z,info){
     const f={...mc.figure,sol:mc.sol||[]};
     const deja=mc.ontRepondu.includes(moiParticipant);
     if(mode==="participant"&&!mc.close&&!deja){
+      let termine=false;
       const envoi=async v=>{
-        const r=await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({participant:moiParticipant,valeur:v})});
-        if(v!=="erreur"&&r.ok)info.textContent="Figure envoyée ! En attente des autres…";
+        let r,rep;
+        try{r=await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({participant:moiParticipant,valeur:v})});
+          rep=await r.json().catch(()=>({}))}catch(e){rep={}}
+        if(!r||!r.ok){ // jamais « rien ne se fait » : l'erreur s'affiche en clair
+          if(v!=="erreur")info.textContent="⚠️ "+((rep&&rep.erreur)||"Réponse non reçue par le serveur. Vérifiez la connexion, puis réessayez.");
+          return false}
+        if(v==="abandon"){termine=true;
+          info.textContent="🏳️ Vous avez abandonné cette manche — 0 point. En attente des autres…"}
+        else if(v!=="erreur"){termine=true;
+          info.textContent="✅ Figure envoyée ! En attente des autres…"}
+        return true;
       };
       const cons=document.createElement("p");
       cons.textContent="▶ COMMENCER : posez le doigt sur un point jaune, tracez sans lever ni repasser. La validation est automatique quand la figure est complète. Temps : "+mc.duree+" secondes.";
       z.append(cons);
-      window.TRAIT.trace(f,z,envoi,moiParticipant,()=>{cleAffichee="";zoneManche(p,mode)},false);
+      const decalage=(p.serveurMaintenant||Date.now())-Date.now();
+      const cd=document.createElement("p");cd.className="compte-rebours";
+      cd.dataset.fin=(mc.debut+mc.duree*1000-decalage);
+      cd.style.cssText="font-size:1.6rem;font-weight:800;text-align:center;color:#f4c65d";
+      z.append(cd);
+      const controleTrait=window.TRAIT.trace(f,z,envoi,moiParticipant,
+        ()=>{mancheVue=null;zoneManche(sel,p,mode)},false);
       const bEff=document.createElement("button");bEff.textContent="EFFACER / recommencer";bEff.className="sec";
-      bEff.onclick=()=>{cleAffichee="";zoneManche(p,mode)};z.append(bEff);
+      bEff.onclick=()=>{if(termine)return;
+        controleTrait.effacer();
+        info.textContent="Tracé effacé — recommencez la figure, le temps continue."};
+      z.append(bEff);
       const b=document.createElement("button");b.textContent="Abandonner";b.className="sec";
-      b.onclick=()=>envoi("abandon");z.append(b);
+      b.onclick=async()=>{if(termine)return;
+        b.disabled=true;bEff.disabled=true;info.textContent="Abandon en cours…";
+        if(await envoi("abandon")){/* boutons restent fermés, message affiché */}
+        else{b.disabled=false;bEff.disabled=false}};
+      z.append(b);
     }else{
       window.TRAIT.trace(f,z,null,null,null,mc.close);
       if(mode==="participant"&&deja&&!mc.close)info.textContent="Réponse envoyée ! En attente des autres…";
@@ -1676,13 +1706,21 @@ function appliquerResultatLynx(z,info){
       const f={L:mc.L,etats:{}};
       const envoi=async v=>{
         const e=f.etats[moiParticipant]||{};
-        await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",headers:{"Content-Type":"application/json"},
+        let r,rep;
+        try{r=await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",headers:{"Content-Type":"application/json"},
           body:JSON.stringify({participant:moiParticipant,valeur:JSON.stringify({fini:v==="fini",coups:e.coups||0,aides:e.aides||0})})});
-        info.textContent="Réponse envoyée ! En attente des autres…";
+          rep=await r.json().catch(()=>({}))}catch(err){rep={}}
+        if(!r||!r.ok){info.textContent="⚠️ "+((rep&&rep.erreur)||"Réponse non reçue par le serveur. Vérifiez la connexion, puis réessayez.");return false}
+        info.textContent=v==="abandon"
+          ?"🏳️ Vous avez abandonné cette manche — 0 point. En attente des autres…"
+          :"Réponse envoyée ! En attente des autres…";
+        return true;
       };
-      window.ANNEAUX.trace(f,z,envoi,moiParticipant,()=>{cleAffichee="";zoneManche(p,mode)});
+      window.ANNEAUX.trace(f,z,envoi,moiParticipant,()=>{mancheVue=null;zoneManche(sel,p,mode)});
       const b=document.createElement("button");b.textContent="Abandonner";b.className="sec";
-      b.onclick=()=>envoi("abandon");z.append(b);
+      b.onclick=async()=>{b.disabled=true;info.textContent="Abandon en cours…";
+        if(!await envoi("abandon"))b.disabled=false};
+      z.append(b);
     }else{
       window.ANNEAUX.trace({L:mc.L,etats:{}},z,null,null,null);
       if(mode==="participant"&&deja&&!mc.close)info.textContent="Réponse envoyée ! En attente des autres…";

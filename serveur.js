@@ -506,6 +506,17 @@ function programmerClotureLynx(p, mc) {
     }
   }, Math.max(0, delai));
 }
+// Clôture automatique du Trait impossible à la fin du temps : la manche
+// se révèle toute seule (solution + résultats), jamais un écran figé où
+// « Abandonner » serait refusé en silence après le temps écoulé.
+function programmerClotureTrait(p, mc) {
+  const delai = mc.debut + mc.duree * 1000 + 2000 - Date.now();
+  setTimeout(() => {
+    if (p.mancheEnCours === mc && !mc.close) {
+      cloreManche(p); sauvegarder(); diffuser(p.code);
+    }
+  }, Math.max(0, delai));
+}
 function diffuser(code) {
   const p = parties[code]; if (!p) return;
   const msg = "data: " + JSON.stringify(vuePublique(p)) + "\n\n";
@@ -930,6 +941,8 @@ async function api(req, res, url) {
       }, mc.vue * 1000 + Math.max(0, mc.departA - Date.now()));
     } else if (p.mancheEnCours.type === "lynx") {
       programmerClotureLynx(p, p.mancheEnCours);
+    } else if (p.mancheEnCours.type === "trait") {
+      programmerClotureTrait(p, p.mancheEnCours);
     }
     p.manche = Math.min(p.manches, p.manche + 1) || 1;
     if (p.manche === 0) p.manche = 1;
@@ -1015,7 +1028,10 @@ async function api(req, res, url) {
     }
     if (mc.reponses[part.id]) return json(res, 409, { erreur: "Réponse déjà envoyée." });
     const ecoule = (Date.now() - mc.debut) / 1000;
-    if (ecoule > mc.duree + 2) return json(res, 409, { erreur: "Temps écoulé (" + mc.duree + " secondes) : la manche se clôt et les résultats s’affichent." });
+    // Abandonner reste toujours possible, même après le temps écoulé :
+    // 0 point, manche terminée pour ce participant, jamais un refus muet.
+    const abandonTrait = mc.type === "trait" && b.valeur === "abandon";
+    if (!abandonTrait && ecoule > mc.duree + 2) return json(res, 409, { erreur: "Temps écoulé (" + mc.duree + " secondes) : la manche se clôt et les résultats s’affichent." });
     let gains = 0;
     if (mc.type === "boules") {
       const e = mc.etats[part.id], dispo = mc.dispositions[part.id];
@@ -1083,7 +1099,8 @@ async function api(req, res, url) {
       mc.reponses[part.id] = { valeur: b.valeur, gains, ecoule: Math.round(ecoule * 10) / 10 };
       if (p.participants.length && Object.keys(mc.reponses).length >= p.participants.length) cloreManche(p);
       sauvegarder(); diffuser(p.code);
-      return json(res, 200, { recue: true, close: mc.close });
+      return json(res, 200, { recue: true, close: mc.close, points: gains,
+        abandon: b.valeur === "abandon" });
     }
     if (mc.type === "lynx") {
       if (mc.phase === "voir") return json(res, 409, { erreur: "Mémorisez d’abord l’image." });
