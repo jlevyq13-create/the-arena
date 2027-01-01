@@ -221,22 +221,33 @@ function amorcerProprietaire() {
 // une PARTIE compte exactement 3 manches, puis le jeu s'arrête sur les
 // résultats et l'animateur démarre un autre jeu. Pour les jeux à niveaux,
 // manche 1 Facile, manche 2 Intermédiaire, manche 3 Expert/Difficile.
-// Mon Correspondant et Les 13 Boules n'ont pas de niveaux : même arrêt
-// après 3 manches, sans inventer de difficulté. Tout futur jeu à niveaux
-// ajouté à JEUX_3_MANCHES hérite du mécanisme.
+// Mon Correspondant n'a pas de niveaux : même arrêt après 3 manches,
+// sans inventer de difficulté. Tout futur jeu à niveaux ajouté à
+// JEUX_3_MANCHES hérite du mécanisme. Exceptions où l'animateur décide
+// de la fin : les Devinettes (nombre de questions choisi) et Les 13
+// Boules (pas de durée imposée, voir plus bas).
 const NIVEAUX = ["Facile", "Intermédiaire", "Expert"];
 const JEUX_3_MANCHES = new Set(["Réflexe",
   "L’Espion", "L’Œil de Lynx", "Le Trait impossible", "Anneaux enchevêtrés",
-  "Mon Correspondant", "Le Défi des formes", "Les 13 Boules", "Son Mystère"]);
+  "Mon Correspondant", "Le Défi des formes", "Son Mystère"]);
 // Exception demandée par Jean (2027-01-01) : aux Devinettes, c'est
 // l'animateur qui décide combien de questions il pose et quand il arrête.
 // La partie compte le nombre de questions choisi (1 à 30, défaut 10),
 // avec progression par tiers : premier tiers Facile, deuxième
 // Intermédiaire, dernier Expert. Bouton « Terminer la partie » à tout moment.
 const JEU_DEVINETTES = "Le Grand Défi des devinettes";
+// Exception 13 Boules (Jean, 2027-01-01) : jeu de mémoire qui demande du
+// temps, aucune durée fixe imposée. Une seule partie (une manche) qui
+// continue jusqu'à la réussite complète 1->13 ou jusqu'à ce que
+// l'animateur mette fin au jeu selon son public (« Terminer la partie »).
+// Une erreur retourne toutes les boules face cachée et on recommence à
+// zéro, même disposition : il faut se rappeler où étaient les numéros.
+const JEU_BOULES = "Les 13 Boules";
+const jeuAnimateurDecide = jeu => jeu === JEU_DEVINETTES || jeu === JEU_BOULES;
 const COULEUR_BOULES_DEFAUT = "#d4af37"; // doré, choix de Jean
 const totalManchesPartie = p => p.jeu === JEU_DEVINETTES
-  ? Math.min(30, Math.max(1, parseInt(p.manches) || 10)) : 3;
+  ? Math.min(30, Math.max(1, parseInt(p.manches) || 10))
+  : p.jeu === JEU_BOULES ? 1 : 3;
 const niveauDevinettes = (rang, total) =>
   Math.min(2, Math.floor(rang * 3 / Math.max(1, total)));
 const JEUX_SANS_NIVEAU = new Set(["Mon Correspondant", "Les 13 Boules"]);
@@ -250,10 +261,11 @@ function synchroniserTrait(p) {
 function marquerFinPartie(p) {
   capturerManche(p);
   const mc = p.mancheEnCours;
-  if ((JEUX_3_MANCHES.has(p.jeu) || p.jeu === JEU_DEVINETTES) &&
+  if ((JEUX_3_MANCHES.has(p.jeu) || jeuAnimateurDecide(p.jeu)) &&
       mc && mc.close && rangPartie(p) >= totalManchesPartie(p)) {
     p.partieTerminee = true;
-    if (p.jeu !== JEU_DEVINETTES) p.manches = 3;
+    if (JEUX_3_MANCHES.has(p.jeu)) p.manches = 3;
+    if (p.jeu === JEU_BOULES) p.manches = 1;
     synchroniserTrait(p);
     preparerMaillon(p);
   }
@@ -275,9 +287,10 @@ function capturerManche(p) {
     const r = (mc.reponses || {})[part.id];
     const res = (mc.resultats || []).find(x => x.id === part.id);
     gains[part.id] = r ? (r.gains || 0) : res ? (res.gains || 0) : 0;
-    let t = (mc.tempsAction || {})[part.id];
-    if (t == null && r && r.ecoule != null) t = r.ecoule;
-    if (t == null) t = mc.duree || 0; // pas de réponse : temps plein
+    let t = r && r.ecoule != null ? r.ecoule : (mc.tempsAction || {})[part.id];
+    if (t == null) t = mc.type === "boules"
+      ? Math.max(0, ((mc.fermeLe || Date.now()) - mc.debut) / 1000)
+      : mc.duree || 0; // pas de réponse : temps plein (13 Boules : temps réel écoulé)
     temps[part.id] = Math.round(Math.max(0, Math.min(mc.duree || t, t)) * 10) / 10;
   }
   (p.historiquePartie = p.historiquePartie || []).push({ gains, temps });
@@ -337,6 +350,8 @@ const messagePartieTerminee = p => "🏁 Partie de " + p.jeu + " terminée : " +
   (p.jeu === JEU_DEVINETTES
     ? "l’animateur a arrêté la partie après " + rangPartie(p) +
       " question(s) sur les " + totalManchesPartie(p) + " choisies. "
+    : p.jeu === JEU_BOULES
+    ? "l’animateur a mis fin au jeu (ou toutes les boules ont été trouvées). "
     : JEUX_SANS_NIVEAU.has(p.jeu)
     ? "les 3 manches sont jouées. "
     : "les 3 manches (Facile, Intermédiaire, Expert) sont jouées. ") +
@@ -400,7 +415,9 @@ function vuePublique(p) {
     if (mc.type === "boules") {
       v.mancheEnCours.couleur = mc.couleur;
       v.mancheEnCours.progres = Object.fromEntries(
-        Object.entries(mc.etats).map(([id, e]) => [id, { trouves: e.trouves, fini: e.fini, reussi: e.reussi }]));
+        Object.entries(mc.etats).map(([id, e]) => [id, {
+          trouves: e.trouves, meilleur: e.meilleur || 0, erreurs: e.erreurs || 0,
+          fini: e.fini, reussi: e.reussi, temps: e.temps }]));
     }
     if (mc.type === "son") {
       v.mancheEnCours.son = mc.defi;
@@ -619,17 +636,19 @@ function cloreManche(p) {
   if (mc.type === "correspondant" && !mc.close) { corrAvancer(p, mc); marquerFinPartie(p); return; }
   if (mc.type === "lynx" && mc.phase === "voir") { mc.phase = "jeu"; mc.debut = Date.now(); return; }
   if (mc.type === "boules") {
-    // Clôture (temps écoulé, animateur, changement de jeu) : les boules
-    // déjà trouvées donnent leurs points, jamais un écran figé sans résultat.
+    // Clôture par l'animateur (ou changement de jeu / fin de session) :
+    // points selon la MEILLEURE progression atteinte (10 pts par boule,
+    // max 120 sans réussite complète), temps réel écoulé pour le
+    // maillon faible. Jamais un écran figé sans résultat.
+    const ecoule = Math.round(Math.max(0, (Date.now() - mc.debut) / 1000) * 10) / 10;
     for (const part of p.participants) {
       if (mc.reponses[part.id]) continue;
-      const e = mc.etats[part.id] || { trouves: 0 };
-      e.fini = true;
-      mc.reponses[part.id] = { valeur: e.trouves + "/13",
-        gains: e.trouves * 10, ecoule: e.temps || 0 };
+      const e = mc.etats[part.id] || { meilleur: 0 };
+      mc.reponses[part.id] = { valeur: (e.meilleur || 0) + "/13 (meilleure progression)",
+        gains: (e.meilleur || 0) * 10, ecoule };
     }
   }
-  mc.close = true;
+  mc.close = true; mc.fermeLe = Date.now();
   capturerManche(p);
   // Fin de partie (règle générale de Jean) : après la manche 3, la partie
   // est terminée pour tous les jeux. Elle ne recommence pas à Facile.
@@ -653,14 +672,8 @@ function programmerClotureLynx(p, mc) {
 // Clôture automatique du Trait impossible à la fin du temps : la manche
 // se révèle toute seule (solution + résultats), jamais un écran figé où
 // « Abandonner » serait refusé en silence après le temps écoulé.
-function programmerClotureBoules(p, mc) {
-  const delai = mc.debut + mc.duree * 1000 + 2000 - Date.now();
-  setTimeout(() => {
-    if (p.mancheEnCours === mc && !mc.close) {
-      cloreManche(p); sauvegarder(); diffuser(p.code);
-    }
-  }, Math.max(0, delai));
-}
+// Les 13 Boules n'ont AUCUNE clôture automatique par le temps : c'est
+// l'animateur qui met fin au jeu, selon son public (Jean, 2027-01-01).
 function programmerClotureTrait(p, mc) {
   const delai = mc.debut + mc.duree * 1000 + 2000 - Date.now();
   setTimeout(() => {
@@ -822,6 +835,7 @@ async function api(req, res, url) {
       // Exception Devinettes : l'animateur choisit le nombre de questions.
       manches: jeuDemande === JEU_DEVINETTES
         ? Math.min(30, Math.max(1, parseInt(b.manches) || 10))
+        : jeuDemande === JEU_BOULES ? 1
         : JEUX_3_MANCHES.has(jeuDemande) ? 3 :
         Math.min(20, Math.max(1, parseInt(b.manches) || 3)),
       etat: "attente", manche: 0, lancements: 0, partieTerminee: false,
@@ -967,6 +981,7 @@ async function api(req, res, url) {
       else if (["Facile", "Intermédiaire", "Expert"].includes(b.niveau)) p.niveau = b.niveau;
       p.manches = p.jeu === JEU_DEVINETTES
         ? Math.min(30, Math.max(1, parseInt(b.manches) || 10))
+        : p.jeu === JEU_BOULES ? 1
         : JEUX_3_MANCHES.has(p.jeu) ? 3 :
         Math.min(20, Math.max(1, parseInt(b.manches) || p.manches || 3));
       p.chaises = [...new Set((Array.isArray(b.chaises) ? b.chaises : [])
@@ -976,13 +991,15 @@ async function api(req, res, url) {
       p.traitLancements = 0; p.traitDerniereFigure = null; p.traitTerminee = false;
     }
     else if (b.action === "terminer-partie") {
-      // Devinettes : l'animateur arrête quand il veut (demande de Jean).
-      // La question en cours se clôt avec ses résultats, puis page de
-      // résultats ; la session reste ouverte pour le prochain jeu.
-      if (p.jeu !== JEU_DEVINETTES)
-        return json(res, 409, { erreur: "« Terminer la partie » sert aux Devinettes : " +
+      // Devinettes et 13 Boules : l'animateur arrête quand il veut
+      // (demandes de Jean). La manche en cours se clôt avec ses
+      // résultats, puis page de résultats ; session toujours ouverte.
+      if (!jeuAnimateurDecide(p.jeu))
+        return json(res, 409, { erreur: "« Terminer la partie » sert aux Devinettes et aux 13 Boules : " +
           "pour les autres jeux, la partie s’arrête après les 3 manches, " +
           "ou changez de jeu dans le menu ☰." });
+      if (p.jeu === JEU_BOULES && !p.mancheEnCours)
+        return json(res, 409, { erreur: "Lancez d’abord la partie des 13 Boules." });
       cloreManche(p);
       p.partieTerminee = true; p.etat = "en-cours";
       preparerMaillon(p);
@@ -991,8 +1008,13 @@ async function api(req, res, url) {
     else if (b.action === "manche") {
       // Après les 3 manches, la partie est arrêtée pour tous les jeux :
       // pas de manche 4, pas de retour à Facile.
-      if ((JEUX_3_MANCHES.has(p.jeu) || p.jeu === JEU_DEVINETTES) &&
+      if ((JEUX_3_MANCHES.has(p.jeu) || jeuAnimateurDecide(p.jeu)) &&
           (p.partieTerminee || rangPartie(p) >= totalManchesPartie(p))) {
+        // 13 Boules en cours : « Manche suivante » ne termine pas le jeu,
+        // seul l'animateur le fait avec « Terminer la partie ».
+        if (p.mancheEnCours && !p.mancheEnCours.close && !p.partieTerminee)
+          return json(res, 409, { erreur: "La partie de " + p.jeu + " est en cours : " +
+            "l’animateur la termine avec « Terminer la partie » quand il le décide." });
         cloreManche(p); marquerFinPartie(p); p.partieTerminee = true;
         sauvegarder(); diffuser(p.code);
         return json(res, 409, { erreur: messagePartieTerminee(p) });
@@ -1021,8 +1043,12 @@ async function api(req, res, url) {
     const jeu3 = JEUX_3_MANCHES.has(p.jeu);
     const devinettes = p.jeu === JEU_DEVINETTES;
     const rang = rangPartie(p);
-    if ((jeu3 || devinettes) &&
+    if ((jeu3 || jeuAnimateurDecide(p.jeu)) &&
         (p.partieTerminee || rang >= totalManchesPartie(p))) {
+      // Partie en cours (13 Boules) : refus clair, sans la terminer.
+      if (p.mancheEnCours && !p.mancheEnCours.close && !p.partieTerminee)
+        return json(res, 409, { erreur: "La partie de " + p.jeu + " est déjà en cours : " +
+          "l’animateur la termine avec « Terminer la partie » quand il le décide." });
       marquerFinPartie(p); p.partieTerminee = true;
       sauvegarder(); diffuser(p.code);
       return json(res, 409, { erreur: messagePartieTerminee(p) });
@@ -1040,14 +1066,19 @@ async function api(req, res, url) {
       const mel = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
       const dispositions = {}, etats = {};
       for (const part of p.participants) {
+        // Boule 1 en haut, toute seule (position 0) ; les 12 autres en
+        // trois rangées de quatre (positions 1-4, 5-8, 9-12), mélangées.
         dispositions[part.id] = [1, ...mel([2,3,4,5,6,7,8,9,10,11,12,13])];
-        etats[part.id] = { trouves: 0, fini: false, reussi: false, debut: null, temps: null, retournees: {} };
+        etats[part.id] = { trouves: 0, meilleur: 0, erreurs: 0, fini: false,
+          reussi: false, temps: null, retournees: {} };
       }
       p.mancheEnCours = {
         type: "boules", dispositions, etats,
         couleur: /^#[0-9a-fA-F]{6}$/.test(b.couleur || "") ? b.couleur : COULEUR_BOULES_DEFAUT,
-        question: "🔴 Les 13 Boules : retournez la boule 1 (toujours à la même place), puis trouvez 2, 3, … jusqu’à 13. Une erreur et la manche est perdue !",
-        duree: 300, debut: Date.now(), reponses: {}, close: false,
+        question: "🟡 Les 13 Boules : la boule 1 est en haut, toute seule. Retournez-la, puis cherchez 2, 3, … jusqu’à 13 dans les trois rangées de quatre. Une mauvaise boule et TOUT se retourne face cachée : on recommence à zéro, même disposition — rappelez-vous où étaient les numéros ! Pas de limite de temps : l’animateur termine le jeu quand il le décide.",
+        // Aucune durée imposée (Jean) : duree n'est qu'un plafond interne
+        // très large pour les calculs de temps, jamais une limite de jeu.
+        duree: 24 * 3600, debut: Date.now(), reponses: {}, close: false,
       };
     } else if (b.type === "son") {
       const bib = Array.isArray(b.bib) ? b.bib.filter(x => x && x.nom && x.cat) : [];
@@ -1223,12 +1254,12 @@ async function api(req, res, url) {
       programmerClotureLynx(p, p.mancheEnCours);
     } else if (p.mancheEnCours.type === "trait") {
       programmerClotureTrait(p, p.mancheEnCours);
-    } else if (p.mancheEnCours.type === "boules") {
-      programmerClotureBoules(p, p.mancheEnCours);
     }
-    if (jeu3 || devinettes) {
+    // 13 Boules : aucune clôture automatique, l'animateur décide de la fin.
+    if (jeu3 || jeuAnimateurDecide(p.jeu)) {
       p.lancements = rang + 1; p.partieTerminee = false;
-      if (!devinettes) p.manches = 3;
+      if (jeu3) p.manches = 3;
+      if (p.jeu === JEU_BOULES) p.manches = 1;
       synchroniserTrait(p);
       p.manche = rang + 1;
     } else {
@@ -1331,38 +1362,61 @@ async function api(req, res, url) {
     if (!abandonTrait && ecoule > mc.duree + 2) return json(res, 409, { erreur: "Temps écoulé (" + mc.duree + " secondes) : la manche se clôt et les résultats s’affichent." });
     let gains = 0;
     if (mc.type === "boules") {
-      // Participant arrivé/reconnecté après le lancement : on lui donne
-      // sa propre disposition pour qu'il puisse réellement jouer.
+      // Nouvelles règles de Jean (2027-01-01) : bonne boule = elle reste
+      // face visible ; mauvaise boule = son numéro se montre à peine une
+      // seconde (côté téléphone), puis TOUTES les boules retournent face
+      // cachée et on recommence à zéro, MÊME disposition (mémoire). Le jeu
+      // continue jusqu'à la réussite 1->13 ou la fin décidée par
+      // l'animateur. Participant arrivé/reconnecté après le lancement :
+      // sa propre disposition, pour pouvoir réellement jouer.
       if (!mc.etats[part.id]) {
         const mel = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
         mc.dispositions[part.id] = [1, ...mel([2,3,4,5,6,7,8,9,10,11,12,13])];
-        mc.etats[part.id] = { trouves: 0, fini: false, reussi: false, debut: null, temps: null, retournees: {} };
+        mc.etats[part.id] = { trouves: 0, meilleur: 0, erreurs: 0, fini: false,
+          reussi: false, temps: null, retournees: {} };
       }
       const e = mc.etats[part.id], dispo = mc.dispositions[part.id];
-      if (e.fini) return json(res, 409, { erreur: "Manche déjà terminée pour vous." });
+      if (e.reussi) return json(res, 409, { erreur: "Vous avez déjà réussi les 13 boules ! En attente de la fin du jeu par l’animateur." });
       const pos = parseInt(String(b.valeur).replace("flip:", ""), 10);
       if (!(pos >= 0 && pos < 13)) return json(res, 400, { erreur: "Position invalide." });
       e.retournees = e.retournees || {};
       if (e.retournees[pos] != null) {
         // Retoucher une boule déjà retournée (re-rendu, rechargement,
-        // double toucher) ne perd jamais la manche.
+        // double toucher) ne fait jamais recommencer.
         return json(res, 200, { numero: e.retournees[pos], ok: true, deja: true,
-          trouves: e.trouves, fini: e.fini, reussi: e.reussi, close: mc.close });
+          trouves: e.trouves, meilleur: e.meilleur, erreurs: e.erreurs,
+          fini: e.fini, reussi: e.reussi, close: mc.close });
       }
-      if (e.debut === null) e.debut = Date.now();
       const numero = dispo[pos], attendu = e.trouves + 1, ok = numero === attendu;
-      e.retournees[pos] = numero;
-      if (ok) e.trouves++;
-      if (!ok || e.trouves === 13) {
-        e.fini = true; e.reussi = ok && e.trouves === 13;
-        e.temps = Math.round((Date.now() - e.debut) / 100) / 10;
-        gains = e.trouves * 10 + (e.reussi ? 100 + Math.max(0, 60 - Math.floor(e.temps)) : 0);
-        mc.reponses[part.id] = { valeur: e.trouves + "/13", gains, ecoule: e.temps };
-        if (p.participants.length && Object.keys(mc.reponses).length >= p.participants.length) cloreManche(p);
+      if (ok) {
+        e.retournees[pos] = numero;
+        e.trouves++;
+        e.meilleur = Math.max(e.meilleur || 0, e.trouves);
+        if (e.trouves === 13) {
+          e.fini = true; e.reussi = true;
+          e.temps = Math.round(Math.max(0, (Date.now() - mc.debut) / 1000) * 10) / 10;
+          // Barème proposé (à valider par Jean) : réussite = 200 pts de
+          // base + bonus rapidité jusqu'à 100 (décroît sur 10 minutes)
+          // + bonus précision jusqu'à 50 (-10 par erreur/recommencement).
+          gains = 200 + Math.max(0, 100 - Math.floor(e.temps / 6)) +
+            Math.max(0, 50 - 10 * (e.erreurs || 0));
+          mc.reponses[part.id] = { valeur: "13/13", gains, ecoule: e.temps };
+          // Tous les participants ont réussi : clôture automatique.
+          if (p.participants.length &&
+              p.participants.every(x => mc.etats[x.id] && mc.etats[x.id].reussi))
+            cloreManche(p);
+        }
+      } else {
+        e.erreurs = (e.erreurs || 0) + 1;
+        e.meilleur = Math.max(e.meilleur || 0, e.trouves);
+        e.trouves = 0;
+        e.retournees = {}; // tout face cachée, on recommence à zéro
       }
       marquerFinPartie(p);
       sauvegarder(); diffuser(p.code);
-      return json(res, 200, { numero, ok, trouves: e.trouves, fini: e.fini, reussi: e.reussi, close: mc.close,
+      return json(res, 200, { numero, ok, attendu, recommence: !ok,
+        trouves: e.trouves, meilleur: e.meilleur, erreurs: e.erreurs,
+        fini: e.fini, reussi: e.reussi, close: mc.close, temps: e.temps,
         gains: mc.reponses[part.id] ? mc.reponses[part.id].gains : null });
     }
     if (mc.type === "son") {
