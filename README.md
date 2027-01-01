@@ -14,7 +14,7 @@ Le jeu tient dans un seul fichier, `index.html` : aucun outil de compilation, au
 | Déduction et bluff | **L'Espion** | Tous connaissent le mot secret, sauf l'espion : indices, discussion, vote secret, dernière chance. Modes classique, double espion et expert. |
 | Logique et tracé | **Le Trait impossible** | Tracer une figure géométrique d'un seul trait, sans lever le doigt ni repasser sur un segment. Partie de 3 manches exactement (Facile, Intermédiaire, Expert), puis la partie s'arrête et attend le prochain jeu ; « Terminer la session » (bouton visible chez l'animateur) met fin à la soirée, sans reprise possible. |
 | Puzzle | **Anneaux enchevêtrés** | Tourner les anneaux pour défaire les liens. |
-| Quiz | **Le Grand Défi des devinettes** | Questions à choix de couleurs, classées par catégorie (amusantes, logique, pièges, animaux, objets, nature, réflexion, vocabulaire, calcul mental, culture générale, liens de famille) et par niveau (facile, intermédiaire, expert), avec administration des questions. |
+| Quiz | **Le Grand Défi des devinettes** | Questions à choix de couleurs, classées par catégorie (amusantes, logique, pièges, animaux, objets, nature, réflexion, vocabulaire, calcul mental, culture générale, liens de famille) et par niveau (facile, intermédiaire, expert), avec administration des questions. Banque côté serveur : 78 anciennes questions approuvées + 20 nouvelles devinettes de logique de Jean (2027-01-01) en attente d'approbation dans l'espace administrateur ; seules les questions approuvées sortent en partie, le serveur tire et mélange les 4 choix, et la correction avec explication s'affiche après chaque question (téléphones, TV, animateur). |
 | Puzzle spatial | **Le Défi des formes** | Assembler des pièces triangulaires dans la silhouette cible, en 60 secondes. |
 | Rapidité | **Réflexe** | Annoncé, pas encore construit. |
 
@@ -28,7 +28,7 @@ Le jeu tient dans un seul fichier, `index.html` : aucun outil de compilation, au
 
 - **Tester tout de suite** : « Tester le jeu maintenant, sans inscrits » lance Mon Correspondant avec des joueurs simulés. Chaque jeu du catalogue a aussi son bouton « Voir … », qui ouvre le **mode test** : joueurs fictifs (rapides, lents, sujets aux erreurs, déconnexions simulées…), réglages par jeu, écran central et téléphone d'un joueur, rapport de simulation.
 - **Créer une partie** : « Créer une partie Mon Correspondant » génère un code de partie et sauvegarde la soirée dans le navigateur. La connexion des participants avec le code n'est pas encore construite : pour l'instant, la partie se joue en répétition avec des joueurs simulés.
-- **Administrer** : « Gérer les devinettes » permet d'ajouter, approuver, corriger ou remplacer les questions du Grand Défi ; les figures du Trait impossible peuvent être validées une à une.
+- **Administrer** : « Gérer les devinettes » (espace administrateur, propriétaire seulement) permet de lire chaque question en entier, l'approuver, la refuser ou la modifier individuellement ; états et modifications persistent dans la base (Neon en production, `data/devinettes.json` en local). les figures du Trait impossible peuvent être validées une à une.
 
 Les données (parties, devinettes, validations, progression des formes) sont conservées dans le navigateur de l'appareil (`localStorage`).
 

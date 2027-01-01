@@ -94,7 +94,10 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <button class="sec btn-deconnexion">Se déconnecter</button>
 <h2>🛠️ Espace administrateur</h2>
 <p>Gestion de la plateforme, sans intervenir dans une partie en cours.</p>
-<button class="sec" id="admin-devinettes">Gérer les devinettes</button>
+<button class="sec" id="admin-devinettes">❓ Gérer les devinettes (approuver les nouvelles questions)</button>
+<details id="admin-devinettes-details" style="margin:10px 0"><summary style="cursor:pointer;color:#f4c65d;font-weight:700">❓ Devinettes — banque de questions (à approuver)</summary>
+<p>Seules les questions <b>approuvées</b> sortent en partie. Les <b>20 nouvelles devinettes de logique</b> sont <b>en attente</b> : lisez chacune en entier, puis <b>Approuver</b> ou <b>Refuser</b>, ou <b>Modifier</b> ses textes. Les anciennes questions restent approuvées et disponibles. Tout est sauvegardé dans la base de données du serveur, pas seulement sur cet appareil.</p>
+<div id="admin-devinettes-banque"><p>Chargement de la banque…</p></div></details>
 <button class="sec" id="admin-test">Mode test et simulateur de participants</button>
 <h3>Tableau de bord</h3><div id="admin-stats" class="g"></div>
 <details style="margin:10px 0"><summary style="cursor:pointer;color:#f4c65d;font-weight:700">👥 Comptes et plans (gratuit / premium)</summary>
@@ -305,7 +308,7 @@ const JEUX_SANS_NIVEAU=["Mon Correspondant","Les 13 Boules"];
 const ACTIFS=(()=>{try{return JSON.parse(localStorage.getItem("arena-jeux-actifs"))||{}}catch(e){return{}}})();
 const JEUX_PERSO=(()=>{try{return JSON.parse(localStorage.getItem("arena-jeux-perso"))||[]}catch(e){return[]}})();
 for(const j of JEUX_PERSO)if(!JEUX.some(x=>x[0]===j.nom))JEUX.push([j.nom,false,j.cat||"Nouveau"]);
-for(const[n,on0,cat]of JEUX){const on=on0&&ACTIFS[n]!==false;const li=document.createElement("li");li.textContent=n+" — "+cat+(on0&&!on?" (désactivé)":"");if(on)li.className="on";const s=document.createElement("span");s.textContent=on?"En test":"Bientôt";li.append(s);const b=document.createElement("button");b.textContent=on?"Voir "+n:"Pas encore construit";b.disabled=!on;const k=JEUX.findIndex(j=>j[0]===n);b.onclick=()=>n==="Réflexe"?window.ARENA_ESPACE&&window.ARENA_ESPACE("espace-animateur"):window.lancer(k);li.append(b);if(k===1){b.remove();["Différences","Mémoire","Intrus"].forEach((t,ep)=>{const c=document.createElement("button");c.textContent="Épreuve "+(ep+1)+" : "+t;c.onclick=()=>window.lancer(1,ep);li.append(c)})}if(k===6){const c=document.createElement("button");c.textContent="Gérer les devinettes";c.onclick=()=>window.DEVINE.admin();li.append(c)}$("#jeux").append(li)}
+for(const[n,on0,cat]of JEUX){const on=on0&&ACTIFS[n]!==false;const li=document.createElement("li");li.textContent=n+" — "+cat+(on0&&!on?" (désactivé)":"");if(on)li.className="on";const s=document.createElement("span");s.textContent=on?"En test":"Bientôt";li.append(s);const b=document.createElement("button");b.textContent=on?"Voir "+n:"Pas encore construit";b.disabled=!on;const k=JEUX.findIndex(j=>j[0]===n);b.onclick=()=>n==="Réflexe"?window.ARENA_ESPACE&&window.ARENA_ESPACE("espace-animateur"):window.lancer(k);li.append(b);if(k===1){b.remove();["Différences","Mémoire","Intrus"].forEach((t,ep)=>{const c=document.createElement("button");c.textContent="Épreuve "+(ep+1)+" : "+t;c.onclick=()=>window.lancer(1,ep);li.append(c)})}if(k===6){const c=document.createElement("button");c.textContent="Gérer les devinettes";c.onclick=()=>window.ARENA_ADMIN_DEVINETTES&&window.ARENA_ADMIN_DEVINETTES();li.append(c)}$("#jeux").append(li)}
 function vue(v){for(const s of document.querySelectorAll("section"))s.hidden=s.id!==v;scrollTo(0,0)}
 document.querySelectorAll("[data-vue]").forEach(b=>b.onclick=()=>vue(b.dataset.vue));
 function liste(){$("#bloc").hidden=!parties.length;$("#parties").replaceChildren(...parties.sort((a,b)=>b.cree-a.cree).map(p=>{const b=document.createElement("button");b.className="sec";b.textContent=p.nom+" : "+p.code;b.onclick=()=>ouvrir(p);return b}))}
@@ -905,11 +908,11 @@ const mel=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]);
 const net=s=>s.toLowerCase().normalize("NFD").replace(/[^a-z0-9+×−%]/g,"");
 const AP={},sig=x=>{let h=5381;for(const c of JSON.stringify([x.q,x.o,x.c,x.n]))h=(h*33^c.codePointAt(0))>>>0;return h};
 const etatQ=x=>AP[x.id]&&AP[x.id].v===sig(x)?AP[x.id]:{st:"",ok:false};
-const actives=()=>[...Q.values()].filter(x=>!x.supprime&&x.actif&&etatQ(x).ok);
+const actives=()=>[...Q.values()].filter(x=>!x.supprime&&x.actif&&x.etat!=="attente"&&x.etat!=="refusee"); // anciennes approuvées par défaut; les 20 nouvelles vivent côté serveur, en attente d’approbation
 const filtre=()=>actives().filter(x=>(!R.cat||x.c===R.cat-1)&&(!R.niv||x.n===R.niv-1));
 let ctx;function bip(f){if(!R.son||typeof AudioContext==="undefined")return;try{ctx=ctx||new AudioContext();const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;g.gain.value=.05;o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+.12)}catch(e){}}
 function defi(S){R.niv=Math.min(2,Math.floor((S.m-1)*3/Math.max(1,R.n)))+1;let l=filtre().filter(x=>!S.deja.includes(x.id));let x=R.q&&l.find(y=>y.id===R.q)||mel(l)[0];R.q=0;if(!x){S.phase="fin";return}
- S.deja.push(x.id);S.D={id:x.id,q:x.q,c:x.c,n:x.n,o:mel(x.o),bon:x.o[0]};S.quand={};S.phase="jeu"}
+ S.deja.push(x.id);S.D={id:x.id,q:(x.titre?x.titre+"\n":"")+x.q,c:x.c,n:x.n,o:mel(x.o),bon:x.o[x.bonne||0],e:x.explication||x.e||""};S.quand={};S.phase="jeu"}
 const reste=S=>Math.max(0,Math.ceil((R.duree/.9-S.age)*.9));
 const A={R,CATS,NIV,COUL,Q,BASE,filtre,net,nom:"Le Grand Défi des devinettes",strict:1,
 get reglages(){return[["cat",[[0,"Toutes les catégories"],...CATS.map((c,i)=>[i+1,c])]],["niv",[[0,"Progressif : Facile → Intermédiaire → Expert"]]],["n",[3,5,10,15,20,30].map(n=>[n,n+" questions (l’animateur décide, arrêt possible à tout moment)"])],["duree",[10,15,20,30].map(n=>[n,n+" secondes"])],["bonus",[[0,"Sans bonus de rapidité"],[1,"Avec bonus de rapidité (jusqu’à 50)"]]],["son",[[0,"Sans son"],[1,"Son discret"]]],["sel",[[0,"Sélection aléatoire"],[1,"Sélection manuelle"]]]]},
@@ -929,7 +932,7 @@ debut(S){R.n=Math.min(30,Math.max(1,R.n||10));S.m=1;S.manches=0;S.deja=[];S.tot=
 duree:S=>S.phase==="corrige"?(S.J.some(p=>p.comp==="manuel")?1e9:5):Math.round(R.duree/.9),
 attendus:S=>S.phase==="jeu"?S.J.map(p=>p.id):[],
 ecran(S){if(S.phase==="jeu"&&reste(S)<=3)bip(660);return S.phase==="fin"?(S.D?"Classement final":"Aucune devinette approuvée : ouvrez l’administration."):"Manche "+S.m+"/"+R.n+" · "+CATS[S.D.c]+" · "+NIV[S.D.n]+(S.phase==="jeu"?" · ⏱ "+reste(S)+" s · "+Object.keys(S.rep).length+" réponses":" · résultats")},
-image(S){if(S.phase==="fin")return null;const D=S.D,rev=S.phase==="corrige";return{dv:D.id,q:D.q,o:D.o,bon:rev?D.bon:null,t:rev?"Bonne réponse : "+D.bon+"\n"+S.bons+" bonne(s), "+S.faux+" mauvaise(s), "+(S.J.length-S.bons-S.faux)+" sans réponse":""}},
+image(S){if(S.phase==="fin")return null;const D=S.D,rev=S.phase==="corrige";return{dv:D.id,q:D.q,o:D.o,bon:rev?D.bon:null,t:rev?"Bonne réponse : "+D.bon+(D.e?"\n💡 "+D.e:"")+"\n"+S.bons+" bonne(s), "+S.faux+" mauvaise(s), "+(S.J.length-S.bons-S.faux)+" sans réponse":""}},
 vue(S){return S.phase==="jeu"?{t:S.D.q+" · ⏱ "+reste(S)+" s",col:1,o:S.D.o.map((x,i)=>[String(i),x])}:{t:S.phase==="fin"?"Partie terminée":"Regardez l’écran central"}},
 valide(S,i,v){const ok=S.phase==="jeu"&&/^[0-3]$/.test(v);if(ok)S.quand[i]=S.age;return ok},
 bot(S,p){const q={rapide:.8,lent:.7,erreurs:.3,retour:.6,coupure:.6}[p.comp]||0;return String(Math.random()<q?S.D.o.indexOf(S.D.bon):Math.random()*4|0)},
@@ -1376,7 +1379,126 @@ const mt=document.querySelector("#modetest");
 })();
 document.querySelector("#admin-test").onclick=()=>mt&&mt.click();
 document.querySelector("#anim-test").onclick=()=>mt&&mt.click();
-document.querySelector("#admin-devinettes").onclick=()=>window.DEVINE&&window.DEVINE.admin();
+
+// Banque de devinettes côté serveur : le propriétaire lit chaque
+// question en entier, l'approuve, la refuse ou la modifie. Seules les
+// approuvées sortent en partie. Sauvegarde confirmée à l'écran.
+window.ARENA_ADMIN_DEVINETTES=async()=>{
+  if(window.ARENA_ESPACE)window.ARENA_ESPACE("espace-admin");
+  const det=document.querySelector("#admin-devinettes-details");
+  if(det){det.open=true;det.scrollIntoView()}
+  const zone=document.querySelector("#admin-devinettes-banque");if(!zone)return;
+  zone.innerHTML="<p>Chargement de la banque…</p>";
+  let rep;try{rep=await (await fetch("/api/admin/devinettes")).json()}catch(e){rep={}}
+  zone.innerHTML="";
+  if(!rep.questions){const p=document.createElement("p");
+    p.textContent="Connectez-vous avec le compte propriétaire pour lire et approuver les devinettes.";
+    zone.append(p);return}
+  const NIV=rep.niveaux||["Facile","Intermédiaire","Expert"];
+  const CATS=rep.categories||[];
+  const etat=document.createElement("p");etat.setAttribute("role","status");
+  const resume=document.createElement("p");resume.style.fontWeight="700";
+  resume.textContent=rep.comptes.total+" questions : "+rep.comptes.approuvees+
+    " approuvées (en jeu) · "+rep.comptes.attente+" en attente · "+
+    rep.comptes.refusees+" refusées";
+  const filtre=document.createElement("select");
+  [["attente","⏳ En attente d’approbation"],["approuvee","✅ Approuvées"],
+   ["refusee","❌ Refusées"],["tout","Toutes les questions"]].forEach(([v,t])=>{
+    const o=document.createElement("option");o.value=v;o.textContent=t;filtre.append(o)});
+  filtre.value=rep.comptes.attente?"attente":"tout";
+  const liste=document.createElement("div");
+  zone.append(resume,filtre,etat,liste);
+  const post=async corps=>{const r=await fetch("/api/admin/devinettes",{method:"POST",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify(corps)});
+    return {ok:r.ok,rep:await r.json().catch(()=>({}))}};
+  const rendre=()=>{
+    liste.innerHTML="";
+    const qs=rep.questions.filter(x=>filtre.value==="tout"||x.etat===filtre.value);
+    if(!qs.length){const p=document.createElement("p");
+      p.textContent="Aucune question dans cette liste.";liste.append(p);return}
+    qs.forEach(x=>{
+      const d=document.createElement("details");
+      d.style.cssText="border:1px solid #2b3370;border-radius:10px;padding:10px;margin:8px 0;text-align:left";
+      const s=document.createElement("summary");s.style.cursor="pointer";
+      s.textContent=(x.etat==="approuvee"?"✅ ":x.etat==="refusee"?"❌ ":"⏳ ")+
+        (x.titre?x.titre+" — ":"")+x.q.split("\n")[0]+" ("+NIV[x.n]+")";
+      d.append(s);
+      const corps=document.createElement("div");d.append(corps);
+      const lire=()=>{
+        corps.innerHTML="";
+        const meta=document.createElement("p");
+        meta.textContent=CATS[x.c]+" · "+NIV[x.n]+" · "+
+          (x.etat==="approuvee"?"approuvée, disponible en partie":
+           x.etat==="refusee"?"refusée, jamais tirée":"en attente d’approbation")+
+          (x.source?" · "+x.source:"");
+        const q=document.createElement("p");q.style.whiteSpace="pre-line";
+        q.style.fontWeight="700";q.textContent=x.q;corps.append(meta,q);
+        x.o.forEach((o,i)=>{const p=document.createElement("p");
+          p.textContent="ABCD"[i]+". "+o+(i===x.bonne?"  ✅ bonne réponse":"");
+          if(i===x.bonne)p.style.color="#2ecc71";corps.append(p)});
+        if(x.explication){const p=document.createElement("p");
+          p.textContent="💡 Explication : "+x.explication;corps.append(p)}
+        const agir=async corpsPost=>{const {ok,rep:r2}=await post(corpsPost);
+          etat.textContent=ok?r2.message:(r2.erreur||"Refusé.");
+          if(ok){Object.assign(x,r2.question);
+            rep.comptes={total:rep.questions.length,
+              attente:rep.questions.filter(y=>y.etat==="attente").length,
+              approuvees:rep.questions.filter(y=>y.etat==="approuvee").length,
+              refusees:rep.questions.filter(y=>y.etat==="refusee").length};
+            resume.textContent=rep.comptes.total+" questions : "+rep.comptes.approuvees+
+              " approuvées (en jeu) · "+rep.comptes.attente+" en attente · "+
+              rep.comptes.refusees+" refusées";
+            rendre()}};
+        const bA=document.createElement("button");bA.textContent="✅ Approuver";
+        bA.disabled=x.etat==="approuvee";
+        bA.onclick=()=>agir({id:x.id,etat:"approuvee"});
+        const bR=document.createElement("button");bR.textContent="❌ Refuser";
+        bR.className="sec";bR.disabled=x.etat==="refusee";
+        bR.onclick=()=>agir({id:x.id,etat:"refusee"});
+        const bM=document.createElement("button");bM.textContent="✏️ Modifier";
+        bM.className="sec";bM.onclick=()=>modifier();
+        corps.append(bA,bR,bM);
+      };
+      const modifier=()=>{
+        corps.innerHTML="";
+        const champ=(label,valeur,long)=>{
+          const l=document.createElement("label");l.textContent=label;
+          const i=document.createElement(long?"textarea":"input");
+          i.value=valeur||"";if(long)i.rows=4;i.style.width="100%";
+          corps.append(l,i);return i};
+        const iTitre=champ("Titre",x.titre);
+        const iQ=champ("Question",x.q,true);
+        const iO=x.o.map((o,i)=>champ("Choix "+"ABCD"[i],o));
+        const lB=document.createElement("label");lB.textContent="Bonne réponse";
+        const sB=document.createElement("select");
+        "ABCD".split("").forEach((L,i)=>{const o=document.createElement("option");
+          o.value=i;o.textContent=L;sB.append(o)});sB.value=x.bonne;
+        const lC=document.createElement("label");lC.textContent="Catégorie";
+        const sC=document.createElement("select");
+        CATS.forEach((c,i)=>{const o=document.createElement("option");
+          o.value=i;o.textContent=c;sC.append(o)});sC.value=x.c;
+        const lN=document.createElement("label");lN.textContent="Niveau";
+        const sN=document.createElement("select");
+        NIV.forEach((c,i)=>{const o=document.createElement("option");
+          o.value=i;o.textContent=c;sN.append(o)});sN.value=x.n;
+        corps.append(lB,sB,lC,sC,lN,sN);
+        const iE=champ("Explication",x.explication,true);
+        const bS=document.createElement("button");bS.textContent="💾 Enregistrer";
+        bS.onclick=async()=>{const {ok,rep:r2}=await post({id:x.id,
+            titre:iTitre.value,q:iQ.value,o:iO.map(i=>i.value),
+            bonne:+sB.value,c:+sC.value,n:+sN.value,explication:iE.value});
+          etat.textContent=ok?r2.message:(r2.erreur||"Refusé.");
+          if(ok){Object.assign(x,r2.question);lire()}};
+        const bX=document.createElement("button");bX.textContent="Annuler";
+        bX.className="sec";bX.onclick=lire;
+        corps.append(bS,bX);
+      };
+      lire();liste.append(d);
+    });
+  };
+  filtre.onchange=rendre;rendre();
+};
+document.querySelector("#admin-devinettes").onclick=()=>window.ARENA_ADMIN_DEVINETTES();
 const stats=document.querySelector("#admin-stats");
 if(stats){
   const parties=Object.keys(localStorage).filter(k=>k.startsWith("arenadb:")).length;
@@ -1452,7 +1574,7 @@ const REGLES={
 "L’Espion":`<h3>🕵️ L’Espion — règles</h3><p>Au moins 3 participants. Tout le monde connaît le mot secret sauf l’espion, qui ne connaît que la catégorie. Indices, discussion, vote : démasquez l’espion sans révéler le mot. Partie de 3 manches : Facile et Intermédiaire en catégories ordinaires, Expert en catégorie Difficiles, puis la partie s’arrête sur les résultats.</p>`,
 "L’Œil de Lynx":`<h3>👁️ L’Œil de Lynx — règles</h3><p>Trois épreuves d’observation en rotation : Différences (Facile), Mémoire (Intermédiaire), Intrus (Expert) — exactement 5 différences, image Mémoire affichée 12 s en Intermédiaire. Après la manche 3, la partie s’arrête sur les résultats.</p>`,
 "Anneaux enchevêtrés":`<h3>⭕ Anneaux enchevêtrés — règles</h3><p>Tourner les anneaux pour défaire tous les liens. La perle blanche est libre; la perle de couleur attend l’anneau de sa couleur. Partie de 3 manches : Facile (6 à 8 anneaux), Intermédiaire (8 à 10), Expert (10 à 15), puis la partie s’arrête sur les résultats.</p>`,
-"Le Grand Défi des devinettes":`<h3>❓ Devinettes — règles</h3><p>Répondre à la devinette parmi les choix proposés, le plus vite possible : 100 points + bonus de rapidité. <b>C’est l’animateur qui décide</b> : il choisit le nombre de questions dans le formulaire (1 à 30) et peut arrêter la partie quand il veut avec le bouton « Terminer la partie ». Les questions montent en difficulté par tiers : premier tiers Facile, deuxième Intermédiaire, dernier Expert, sans répéter une devinette dans la même partie. À la fin, la partie s’arrête sur les résultats.</p>`,
+"Le Grand Défi des devinettes":`<h3>❓ Devinettes — règles</h3><p>Répondre à la devinette parmi les choix proposés, le plus vite possible : 100 points + bonus de rapidité. <b>C’est l’animateur qui décide</b> : il choisit le nombre de questions dans le formulaire (1 à 30) et peut arrêter la partie quand il veut avec le bouton « Terminer la partie ». Les questions montent en difficulté par tiers : premier tiers Facile, deuxième Intermédiaire, dernier Expert, sans répéter une devinette dans la même partie. Seules les questions approuvées par l’administrateur sortent; après chaque question, la bonne réponse et une courte explication s’affichent sur les téléphones et la télévision. À la fin, la partie s’arrête sur les résultats.</p>`,
 "Réflexe":`<h3>🚗 Réflexe — règles</h3><p>Arrêter la voiture exactement sur la ligne cible avec le bouton STOP. Plus c’est précis, plus il y a de points. 60 secondes maximum. Partie de 3 manches : voiture lente (Facile), moyenne (Intermédiaire), rapide (Expert), puis la partie s’arrête sur les résultats.</p>`,
 "Le Défi des formes":`<h3>🔷 Le Défi des formes — règles</h3><p>Assembler les pièces dans la silhouette en 60 secondes, puis toucher Valider. Sans validation : 0 point ! Partie de 3 manches : figure Facile, puis Intermédiaire, puis Expert, puis la partie s’arrête sur les résultats.</p>`};
 (()=>{const zone=document.querySelector("#anim-regles"),sel=document.querySelector("#anim-jeu");
@@ -1867,6 +1989,11 @@ function zoneManche(sel,p,mode){
   info.textContent=mc.close?"Manche terminée":mc.reponsesRecues+"/"+p.participants.length+" réponse(s) reçue(s)";
   z.append(info);
   if(mc.type==="choix"&&mc.options){
+    if(!mc.close){const decalage=(p.serveurMaintenant||Date.now())-Date.now();
+      const cd=document.createElement("p");cd.className="compte-rebours";
+      cd.dataset.fin=(mc.debut+mc.duree*1000-decalage);
+      cd.style.cssText="font-size:1.6rem;font-weight:800;text-align:center;color:#f4c65d";
+      z.append(cd)}
     mc.options.forEach((o,i)=>{
       const b=document.createElement("button");b.textContent=o;
       if(mc.close&&i===mc.bonne)b.style.outline="4px solid #2ecc71";
@@ -1877,6 +2004,13 @@ function zoneManche(sel,p,mode){
           info.textContent="Réponse envoyée ! En attente des autres…";};
       }else b.disabled=true;
       z.append(b)});
+    if(mc.close&&mc.bonne!=null){
+      const corr=document.createElement("p");corr.className="q";
+      corr.textContent="✅ Bonne réponse : "+mc.options[mc.bonne];
+      z.append(corr);
+      if(mc.explication){const ex=document.createElement("p");
+        ex.textContent="💡 Explication : "+mc.explication;z.append(ex)}
+    }
   }
   if(mc.type==="reflexe"){
     const piste=document.createElement("div");
@@ -2456,18 +2590,12 @@ if(btnLancer)btnLancer.onclick=async()=>{
     corps={type:"trait",figure:{id:f.id,nom:f.nom,P:f.P,E:f.E,niv:f.niv},sol:f.sol,
       figureImposee:!!choisie};
   }
-  else if(partieAnim.jeu===JEU_DEVINETTES&&window.DEVINE){
-    // L'animateur a choisi le nombre de questions ; difficulté par tiers,
-    // jamais la même devinette deux fois dans la partie.
+  else if(partieAnim.jeu===JEU_DEVINETTES){
+    // Le serveur tire une devinette APPROUVÉE du niveau du tiers en
+    // cours, sans répétition, et mélange les 4 choix. Les questions en
+    // attente ou refusées ne peuvent jamais sortir.
     const niv=niveauDevinettes(rang,totalPartie);
-    if(rang===0||!window.__devinettesVues)window.__devinettesVues=new Set();
-    let banque=window.DEVINE.BASE.filter(x=>x.n===niv&&!window.__devinettesVues.has(x.id));
-    if(!banque.length)banque=window.DEVINE.BASE.filter(x=>!window.__devinettesVues.has(x.id));
-    if(!banque.length){document.querySelector("#anim-etat").textContent="⚠️ Plus de devinettes disponibles : terminez la partie.";return}
-    const d=banque[Math.floor(Math.random()*banque.length)];
-    window.__devinettesVues.add(d.id);
-    const options=mel(d.o);
-    corps={type:"choix",niv,question:d.q,options,bonne:options.indexOf(d.o[0]),duree:20};
+    corps={type:"devinette",niv,duree:20};
   }else{
     document.querySelector("#anim-etat").textContent="Le module en direct de « "+partieAnim.jeu+" » n’est pas encore branché : utilisez le mode test (simulateur) pour ce jeu, ou choisissez Réflexe / Devinettes en direct.";
     return;
