@@ -77,6 +77,7 @@ async function chargerEtatDurable() {
       comptes = lignes.comptes;
       if (!Array.isArray(comptes.utilisateurs)) comptes.utilisateurs = [];
       if (!comptes.sessions) comptes.sessions = {};
+      normaliserLimites();
     }
     stockageDurable = true;
     // Amorçage : si la base est neuve, y déposer l'état actuel (fichiers).
@@ -111,6 +112,47 @@ let comptes = { utilisateurs: [], sessions: {} };
 try { comptes = JSON.parse(fs.readFileSync(FICHIER_COMPTES, "utf8")) || comptes; } catch (e) {}
 if (!Array.isArray(comptes.utilisateurs)) comptes.utilisateurs = [];
 if (!comptes.sessions) comptes.sessions = {};
+// --- Plans gratuit / premium (décision de Jean, 2027-01-01) ---
+// Le jeu est gratuit pour un animateur qui joue avec 10 personnes
+// maximum ; au-delà, il doit payer un frais (prix à déterminer par
+// Jean, paiement en ligne plus tard) pour couvrir l'hébergement.
+// Chaque compte a un plan, « gratuit » par défaut, « premium » sinon.
+// Le propriétaire/administrateur est illimité. Le plan vit côté serveur
+// (durable Neon, dans l'objet comptes) et n'est JAMAIS lu depuis une
+// requête d'utilisateur : même protection que le rôle, seul
+// l'administrateur peut basculer un compte (route /api/admin/plan).
+// Limites du gratuit, réglables par l'administrateur sans toucher au
+// code (route /api/admin/limites) : participants par session, et
+// sessions actives en même temps (choix simple à valider par Jean :
+// 1 session active à la fois en gratuit, il faut terminer sa session
+// avant d'en créer une autre ; premium illimité).
+const LIMITES_DEFAUT = { participantsGratuit: 10, sessionsActivesGratuit: 1 };
+function normaliserLimites() {
+  const l = (comptes.limites && typeof comptes.limites === "object") ? comptes.limites : {};
+  const borner = (v, defaut, max) => {
+    const n = parseInt(v);
+    return Number.isFinite(n) ? Math.min(max, Math.max(1, n)) : defaut;
+  };
+  comptes.limites = {
+    participantsGratuit: borner(l.participantsGratuit, LIMITES_DEFAUT.participantsGratuit, 1000),
+    sessionsActivesGratuit: borner(l.sessionsActivesGratuit, LIMITES_DEFAUT.sessionsActivesGratuit, 100),
+  };
+}
+normaliserLimites();
+function limitesPlan() { normaliserLimites(); return { ...comptes.limites }; }
+function planCompte(u) {
+  if (!u) return "gratuit";
+  if (u.role === "administrateur") return "proprietaire";
+  return u.plan === "premium" ? "premium" : "gratuit";
+}
+function estIllimite(u) { return planCompte(u) !== "gratuit"; }
+// Limite de participants d'une session, selon le plan de son animateur.
+// null = illimité (premium ou propriétaire).
+function limiteParticipantsSession(p) {
+  const proprietaire = comptes.utilisateurs.find(u => u.id === p.proprietaire);
+  if (!proprietaire || estIllimite(proprietaire)) return null;
+  return limitesPlan().participantsGratuit;
+}
 function sauvegarderComptes() {
   let fichierOk = false;
   for (let essai = 0; essai < 3 && !fichierOk; essai++) {
@@ -134,7 +176,9 @@ function motDePasseValide(mdp) {
 }
 function utilisateurPublic(u) {
   return u ? { id: u.id, nom: u.nom, courriel: u.courriel, pseudo: u.pseudo,
-    role: u.role, courrielVerifie: !!u.courrielVerifie, creeLe: u.creeLe } : null;
+    role: u.role, plan: planCompte(u),
+    limites: estIllimite(u) ? null : limitesPlan(),
+    courrielVerifie: !!u.courrielVerifie, creeLe: u.creeLe } : null;
 }
 // Connexion au compte : cookie de SESSION du navigateur (aucun Max-Age ni
 // Expires), donc fermer complètement le navigateur ferme la connexion.
@@ -190,7 +234,10 @@ function nouveauCompte(b, role) {
   if (comptes.utilisateurs.some(u => u.pseudo.toLowerCase() === pseudo.toLowerCase()))
     return { erreur: "Ce nom d’utilisateur est déjà pris. Choisissez-en un autre." };
   const sel = crypto.randomBytes(16).toString("hex");
+  // Le plan n'est jamais lu depuis la requête : gratuit par défaut,
+  // premium seulement si l'administrateur le bascule (ou propriétaire).
   const u = { id: crypto.randomUUID(), nom, courriel, pseudo, role,
+    plan: role === "administrateur" ? "premium" : "gratuit",
     sel, empreinte: empreinte(b.motDePasse, sel),
     courrielVerifie: false, jetonVerification: crypto.randomBytes(24).toString("hex"),
     jetonReinitialisation: null, creeLe: new Date().toISOString() };
@@ -212,6 +259,7 @@ function amorcerProprietaire() {
   const sel = crypto.randomBytes(16).toString("hex");
   comptes.utilisateurs.push({ id: crypto.randomUUID(), nom: nom || "Propriétaire",
     courriel: courriel.trim().toLowerCase(), pseudo: pseudo.trim(), role: "administrateur",
+    plan: "premium",
     sel, empreinte: empreinte(mdp, sel), courrielVerifie: true,
     jetonVerification: null, jetonReinitialisation: null, creeLe: new Date().toISOString() });
   sauvegarderComptes();
@@ -374,6 +422,10 @@ function vuePublique(p) {
     inscriptionOuverte: p.inscriptionOuverte !== false &&
       !(p.mancheEnCours && !p.mancheEnCours.close) && p.etat !== "terminee",
     participants: p.participants.map(x => ({ id: x.id, prenom: x.prenom, points: x.points })),
+    // Plan de l'animateur : l'écran animateur affiche « Participants :
+    // X/10 (plan gratuit) » pendant l'inscription. null = illimité.
+    planAnimateur: planCompte(comptes.utilisateurs.find(u => u.id === p.proprietaire)),
+    limiteParticipants: limiteParticipantsSession(p),
     maillon: vueMaillon(p),
     historiqueMaillons: p.historiqueMaillons || [],
     chaises: p.chaises || [],
@@ -818,13 +870,64 @@ async function api(req, res, url) {
     const u = utilisateurConnecte(req);
     if (!u || u.role !== "administrateur")
       return json(res, 403, { erreur: "Accès refusé : espace réservé au propriétaire de THE ARENA." });
-    return json(res, 200, { comptes: comptes.utilisateurs.map(utilisateurPublic) });
+    return json(res, 200, { comptes: comptes.utilisateurs.map(utilisateurPublic),
+      limites: limitesPlan() });
+  }
+  if (url === "/api/admin/plan" && req.method === "POST") {
+    // Bascule gratuit/premium à la main par le propriétaire, en attendant
+    // le paiement en ligne. Réservé à l'administrateur, vérifié ici.
+    const u = utilisateurConnecte(req);
+    if (!u || u.role !== "administrateur")
+      return json(res, 403, { erreur: "Accès refusé : seul le propriétaire peut changer le plan d’un compte." });
+    const b = await corps(req);
+    const cible = comptes.utilisateurs.find(x => x.id === String(b.id || ""));
+    if (!cible) return json(res, 404, { erreur: "Compte introuvable." });
+    if (cible.role === "administrateur")
+      return json(res, 400, { erreur: "Le compte propriétaire est illimité, son plan ne se change pas." });
+    if (!["gratuit", "premium"].includes(b.plan))
+      return json(res, 400, { erreur: "Plan inconnu : choisissez « gratuit » ou « premium »." });
+    cible.plan = b.plan;
+    sauvegarderComptes();
+    return json(res, 200, { compte: utilisateurPublic(cible),
+      message: cible.nom + " est maintenant au plan " + b.plan + "." });
+  }
+  if (url === "/api/admin/limites" && req.method === "POST") {
+    // Réglage des limites du plan gratuit sans toucher au code.
+    const u = utilisateurConnecte(req);
+    if (!u || u.role !== "administrateur")
+      return json(res, 403, { erreur: "Accès refusé : seul le propriétaire peut régler les limites du plan gratuit." });
+    const b = await corps(req);
+    comptes.limites = { participantsGratuit: b.participantsGratuit,
+      sessionsActivesGratuit: b.sessionsActivesGratuit };
+    normaliserLimites();
+    sauvegarderComptes();
+    return json(res, 200, { limites: limitesPlan(),
+      message: "Limites du plan gratuit enregistrées : " +
+        comptes.limites.participantsGratuit + " participants par session, " +
+        comptes.limites.sessionsActivesGratuit + " session(s) active(s) à la fois." });
   }
 
   if (url === "/api/parties" && req.method === "POST") {
     const proprietaire = utilisateurConnecte(req);
     if (!proprietaire) return json(res, 401, { erreur: "Connectez-vous à votre compte d’animateur pour créer un code et commencer la partie." });
     const b = await corps(req);
+    const chaisesDemandees = [...new Set((Array.isArray(b.chaises) ? b.chaises : [])
+      .map(x => String(x).trim().slice(0, 24)).filter(Boolean))].slice(0, 40);
+    if (!estIllimite(proprietaire)) {
+      // Plan gratuit : une seule session active à la fois (choix à
+      // valider par Jean) et chaises limitées comme les participants.
+      const limites = limitesPlan();
+      const actives = Object.values(parties).filter(p =>
+        p.proprietaire === proprietaire.id && p.etat !== "terminee");
+      if (actives.length >= limites.sessionsActivesGratuit)
+        return json(res, 409, { erreur: "Plan gratuit : vous avez déjà une session en cours (code " +
+          actives[0].code + "). Terminez-la avec « Terminer la session » avant d’en créer une autre, " +
+          "ou passez au plan premium pour ouvrir plusieurs sessions." });
+      if (chaisesDemandees.length > limites.participantsGratuit)
+        return json(res, 409, { erreur: "Plan gratuit : " + limites.participantsGratuit +
+          " chaises maximum pour Mon Correspondant (vous en avez écrit " + chaisesDemandees.length +
+          "). Réduisez la liste, ou passez au plan premium pour accueillir plus de monde." });
+    }
     let code; do { code = String(100000 + crypto.randomInt(900000)); } while (parties[code]);
     const jeuDemande = String(b.jeu || "Mon Correspondant").slice(0, 60);
     parties[code] = {
@@ -843,8 +946,7 @@ async function api(req, res, url) {
       traitTerminee: false, creeeLe: new Date().toISOString(), participants: [], proprietaire: proprietaire.id,
       inscriptionOuverte: true, historiquePartie: [], maillon: null, historiqueMaillons: [],
       // Mon Correspondant : noms déjà écrits sur les chaises, visibles de tous.
-      chaises: [...new Set((Array.isArray(b.chaises) ? b.chaises : [])
-        .map(x => String(x).trim().slice(0, 24)).filter(Boolean))].slice(0, 40),
+      chaises: chaisesDemandees,
     };
     sauvegarder();
     return json(res, 201, vuePublique(parties[code]));
@@ -872,6 +974,14 @@ async function api(req, res, url) {
         (p.mancheEnCours && !p.mancheEnCours.close)))
       return json(res, 409, { erreur: "L’inscription à cette session est terminée. " +
         "Demandez à l’animateur de rouvrir l’inscription pour vous laisser entrer." });
+    // Plan gratuit : maximum 10 participants (limite réglable par le
+    // propriétaire). Une reconnexion ne compte jamais double.
+    const limiteParticipants = limiteParticipantsSession(p);
+    if (!dejaInscrit && limiteParticipants != null &&
+        p.participants.length >= limiteParticipants)
+      return json(res, 409, { erreur: "Cette session gratuite est complète : " +
+        limiteParticipants + " participants maximum. L’animateur peut passer " +
+        "au plan premium pour accueillir plus de monde." });
     // Mon Correspondant : on entre le nom écrit sur sa chaise, visible de tous.
     let nomChaise = prenom;
     if ((p.chaises || []).length) {
@@ -971,6 +1081,16 @@ async function api(req, res, url) {
       }
     }
     else if (b.action === "changer-jeu") {
+      // Plan gratuit : les chaises de Mon Correspondant sont limitées
+      // comme les participants. Vérifié AVANT de toucher à la partie.
+      const nouvellesChaises = [...new Set((Array.isArray(b.chaises) ? b.chaises : [])
+        .map(x => String(x).trim().slice(0, 24)).filter(Boolean))].slice(0, 40);
+      const limiteChaises = limiteParticipantsSession(p);
+      if (limiteChaises != null && nouvellesChaises.length > limiteChaises)
+        return json(res, 409, { erreur: "Plan gratuit : " + limiteChaises +
+          " chaises maximum pour Mon Correspondant (vous en avez écrit " +
+          nouvellesChaises.length + "). Réduisez la liste, ou passez au plan " +
+          "premium pour accueillir plus de monde." });
       // Même session Arena, même code : on change de jeu sans que personne
       // ait à rescanner. Participants et points de la soirée sont conservés.
       cloreManche(p);
@@ -984,8 +1104,7 @@ async function api(req, res, url) {
         : p.jeu === JEU_BOULES ? 1
         : JEUX_3_MANCHES.has(p.jeu) ? 3 :
         Math.min(20, Math.max(1, parseInt(b.manches) || p.manches || 3));
-      p.chaises = [...new Set((Array.isArray(b.chaises) ? b.chaises : [])
-        .map(x => String(x).trim().slice(0, 24)).filter(Boolean))].slice(0, 40);
+      p.chaises = nouvellesChaises;
       p.manche = 0; p.mancheEnCours = null; p.etat = "attente";
       p.lancements = 0; p.partieTerminee = false;
       p.traitLancements = 0; p.traitDerniereFigure = null; p.traitTerminee = false;

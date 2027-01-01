@@ -97,6 +97,16 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <button class="sec" id="admin-devinettes">Gérer les devinettes</button>
 <button class="sec" id="admin-test">Mode test et simulateur de participants</button>
 <h3>Tableau de bord</h3><div id="admin-stats" class="g"></div>
+<details style="margin:10px 0"><summary style="cursor:pointer;color:#f4c65d;font-weight:700">👥 Comptes et plans (gratuit / premium)</summary>
+<p>Le jeu est <b>gratuit jusqu’à 10 participants</b> par session ; au-delà, l’animateur doit passer au <b>plan premium</b> (prix et paiement en ligne à venir). En attendant, vous pouvez basculer un compte en premium ou le remettre gratuit à la main ici. Votre compte propriétaire est illimité.</p>
+<div id="admin-comptes"><p>Chargement des comptes…</p></div>
+<h4>Limites du plan gratuit</h4>
+<label for="admin-limite-participants">Participants maximum par session (gratuit)</label>
+<input id="admin-limite-participants" type="number" min="1" max="1000" value="10">
+<label for="admin-limite-sessions">Sessions actives en même temps (gratuit)</label>
+<input id="admin-limite-sessions" type="number" min="1" max="100" value="1">
+<button id="admin-limites-enregistrer">Enregistrer les limites</button>
+<p id="admin-plan-etat" role="status"></p></details>
 <details style="margin:10px 0"><summary style="cursor:pointer;color:#f4c65d;font-weight:700">🎮 Activation des jeux</summary><p>Un jeu désactivé disparaît des choix offerts aux participants. Le changement s’applique au rechargement de l’accueil.</p>
 <div id="admin-jeux"></div></details>
 <details style="margin:10px 0"><summary style="cursor:pointer;color:#f4c65d;font-weight:700">🎧 Son Mystère — bibliothèque de sons (à valider)</summary>
@@ -118,6 +128,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <div id="compte-tableau" hidden>
 <h3 id="compte-bienvenue"></h3>
 <p id="compte-role"></p>
+<div id="compte-plan" style="border:2px solid #f4c65d;border-radius:12px;padding:12px;margin:10px 0;text-align:left"></div>
 <button id="compte-ouvrir">🎟️ CRÉER UN CODE POUR COMMENCER LA PARTIE</button>
 <h3>Mes espaces</h3>
 <div class="espaces">
@@ -160,6 +171,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <p><b>2. Votre compte.</b> Vous êtes responsable de l’exactitude de vos informations et de la confidentialité de votre mot de passe. Ne partagez pas votre compte. Un compte par personne.</p>
 <p><b>3. Utilisation respectueuse.</b> Il est interdit d’utiliser THE ARENA pour harceler, insulter ou nuire à d’autres participants, de tenter d’accéder aux espaces ou aux comptes des autres, de contourner les protections de la plateforme ou de perturber les parties.</p>
 <p><b>4. Vos limites.</b> Un utilisateur ne peut pas modifier les jeux, les questions, les règles ni les paramètres généraux de la plateforme. L’espace administrateur est réservé au propriétaire de THE ARENA.</p>
+<p><b>4 bis. Plans gratuit et premium.</b> Le plan gratuit permet de jouer avec 10 participants maximum par session et une session à la fois ; pour accueillir plus de monde, l’animateur doit passer au plan premium, dont le prix sera annoncé par le propriétaire.</p>
 <p><b>5. Vos données.</b> Nous conservons les informations de votre compte (nom, courriel, nom d’utilisateur) et vos sessions pour faire fonctionner le service. Votre mot de passe est conservé sous forme chiffrée, jamais en clair. Vos informations ne sont pas vendues.</p>
 <p><b>6. Disponibilité.</b> Le service est fourni tel quel; des interruptions peuvent survenir (maintenance, mise à jour). Le propriétaire peut suspendre ou fermer un compte qui ne respecte pas ces conditions.</p>
 <p><b>7. Évolution.</b> Ces conditions peuvent être mises à jour; la version affichée ici est celle en vigueur.</p>
@@ -197,6 +209,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <button id="anim-reprendre-session">▶ Reprendre la session en cours</button>
 <button id="anim-terminer-accueil" class="sec" style="border-color:#e63946;color:#ff8fa3">🏁 Terminer la session</button></div>
 <p id="anim-accueil-etat" role="status" style="font-weight:600"></p>
+<div id="anim-plan" style="border:2px solid #f4c65d;border-radius:12px;padding:12px;margin:10px 0;text-align:left"></div>
 <form id="form-anim"><label for="anim-jeu">Jeu</label><select id="anim-jeu"></select>
 <div id="anim-regles" style="border:2px solid #f4c65d;border-radius:12px;padding:12px;margin:10px 0;text-align:left"></div>
 <label for="anim-niveau">Niveau</label><select id="anim-niveau"><option>Facile</option><option>Intermédiaire</option><option>Expert</option></select>
@@ -217,7 +230,9 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <p>Invitez vos participants à scanner le QR code ou à entrer le code de la session. Ils entrent une seule fois pour toute la soirée.</p>
 <div class="code" id="anim-code"></div>
 <div id="anim-qr" style="text-align:center"></div>
-<h3>Participants inscrits</h3><ul id="anim-joueurs-inscription"></ul>
+<h3>Participants inscrits</h3>
+<p id="anim-participants-compte" style="font-weight:700;color:#f4c65d"></p>
+<ul id="anim-joueurs-inscription"></ul>
 <button id="anim-fermer-inscription">✅ Mettre fin à l’inscription</button>
 <button class="sec" id="anim-retour-page-inscription">← Retour à la page animateur</button>
 <p style="margin:6px 0"><button class="sec btn-deconnexion" style="opacity:.75">Se déconnecter</button></p><p style="color:#a9b0da;font-size:.9rem">Se déconnecter ne termine pas la session : elle reste reprenable après reconnexion.</p>
@@ -1281,6 +1296,56 @@ const mt=document.querySelector("#modetest");
 (()=>{const c=document.querySelector("#admin-boules-couleur");if(!c)return;
  try{c.value=localStorage.getItem("arena-boules-couleur")||"#d4af37"}catch(e){}
  c.onchange=()=>{try{localStorage.setItem("arena-boules-couleur",c.value)}catch(e){}}})();
+// Comptes et plans : le propriétaire voit chaque compte, bascule
+// gratuit/premium à la main (paiement en ligne plus tard) et règle
+// les limites du gratuit. Tout est vérifié côté serveur (admin seul).
+(async()=>{
+  const zone=document.querySelector("#admin-comptes");if(!zone)return;
+  const etat=document.querySelector("#admin-plan-etat");
+  const post=async(url,corps)=>{const r=await fetch(url,{method:"POST",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify(corps)});
+    return {ok:r.ok,rep:await r.json().catch(()=>({}))}};
+  async function charger(){
+    let rep;try{rep=await (await fetch("/api/admin/comptes")).json()}catch(e){rep={}}
+    zone.innerHTML="";
+    if(!rep.comptes){const p=document.createElement("p");
+      p.textContent="Connectez-vous avec le compte propriétaire pour voir les comptes et leurs plans.";
+      zone.append(p);return}
+    if(rep.limites){
+      document.querySelector("#admin-limite-participants").value=rep.limites.participantsGratuit;
+      document.querySelector("#admin-limite-sessions").value=rep.limites.sessionsActivesGratuit;
+    }
+    rep.comptes.forEach(c=>{
+      const d=document.createElement("div");
+      d.style.cssText="border:1px solid #2b3370;border-radius:10px;padding:10px;margin:8px 0;text-align:left";
+      const p=document.createElement("p");p.style.margin="4px 0";
+      p.textContent=c.nom+" ("+c.pseudo+" · "+c.courriel+") — "+
+        (c.plan==="proprietaire"?"👑 propriétaire, illimité":
+         c.plan==="premium"?"⭐ plan premium":"plan gratuit");
+      d.append(p);
+      if(c.plan!=="proprietaire"){
+        const b=document.createElement("button");b.className="sec";
+        b.textContent=c.plan==="premium"?"Remettre au plan gratuit":"⭐ Passer en premium";
+        b.onclick=async()=>{b.disabled=true;
+          const {ok,rep:r2}=await post("/api/admin/plan",
+            {id:c.id,plan:c.plan==="premium"?"gratuit":"premium"});
+          etat.textContent=ok?r2.message:(r2.erreur||"Refusé.");
+          charger()};
+        d.append(b);
+      }
+      zone.append(d);
+    });
+  }
+  const btnLim=document.querySelector("#admin-limites-enregistrer");
+  if(btnLim)btnLim.onclick=async()=>{
+    const {ok,rep}=await post("/api/admin/limites",{
+      participantsGratuit:document.querySelector("#admin-limite-participants").value,
+      sessionsActivesGratuit:document.querySelector("#admin-limite-sessions").value});
+    etat.textContent=ok?rep.message:(rep.erreur||"Refusé.");
+    if(ok)charger();
+  };
+  charger();
+})();
 document.querySelector("#admin-test").onclick=()=>mt&&mt.click();
 document.querySelector("#anim-test").onclick=()=>mt&&mt.click();
 document.querySelector("#admin-devinettes").onclick=()=>window.DEVINE&&window.DEVINE.admin();
@@ -1616,6 +1681,14 @@ function afficherAnim(p){partieAnim=p;
     document.querySelector("#anim-code").textContent=p.code;
     const qr=document.querySelector("#anim-qr");
     if(qr.dataset.code!==p.code){qr.dataset.code=p.code;window.ARENA_QR(p.code,"#anim-qr",null)}
+    const compteur=document.querySelector("#anim-participants-compte");
+    if(compteur){
+      const n=(p.participants||[]).length, lim=p.limiteParticipants;
+      compteur.textContent=lim==null
+        ?"Participants : "+n+" (plan "+(p.planAnimateur==="proprietaire"?"propriétaire":"premium")+" : illimités)"
+        :"Participants : "+n+"/"+lim+" (plan gratuit)"+
+          (n>=lim?" — limite atteinte : la session gratuite est complète. Passez au plan premium pour accueillir plus de monde.":"");
+    }
     remplirJoueurs("#anim-joueurs-inscription",p,true);
   }else{
     document.querySelector("#anim-code").textContent="";
@@ -2525,6 +2598,30 @@ const post=async(url,corps)=>{const r=await fetch(url,{method:"POST",
   headers:{"Content-Type":"application/json"},body:JSON.stringify(corps)});
   return {ok:r.ok,rep:await r.json().catch(()=>({}))}};
 let moi=null;
+// Encadré plan (gratuit / premium) : tableau de bord et page animateur.
+function afficherPlan(){
+  ["#compte-plan","#anim-plan"].forEach(sel=>{
+    const z=document.querySelector(sel);if(!z)return;z.innerHTML="";
+    if(!moi){z.hidden=true;return}
+    z.hidden=false;
+    const p=document.createElement("p");p.style.margin="4px 0";
+    if(moi.plan==="proprietaire"){
+      p.textContent="👑 Plan propriétaire : participants et sessions illimités.";
+      z.append(p);return;
+    }
+    if(moi.plan==="premium"){
+      p.textContent="⭐ Plan premium : participants illimités, sessions illimitées. Merci de soutenir THE ARENA !";
+      z.append(p);return;
+    }
+    const lim=moi.limites||{participantsGratuit:10,sessionsActivesGratuit:1};
+    p.innerHTML="<b>Plan gratuit</b> : "+lim.participantsGratuit+" participants maximum par session, "+
+      lim.sessionsActivesGratuit+" session active à la fois. Pour accueillir plus de monde, passez au plan premium.";
+    const b=document.createElement("button");b.className="sec";b.textContent="⭐ Passer au premium";
+    const msg=document.createElement("p");msg.style.margin="6px 0";msg.setAttribute("role","status");
+    b.onclick=()=>{msg.textContent="Le paiement en ligne arrive bientôt. En attendant, contactez le propriétaire de THE ARENA pour passer au plan premium."};
+    z.append(p,b,msg);
+  });
+}
 async function rafraichir(){
   try{const r=await (await fetch("/api/compte/moi")).json();
     moi=r.utilisateur;
@@ -2545,6 +2642,7 @@ async function rafraichir(){
   const mt=document.querySelector("#modetest");if(mt)mt.hidden=!admin;
   document.querySelector("#compte-tableau").hidden=!moi;
   document.querySelector("#compte-formulaires").hidden=!!moi;
+  afficherPlan();
   if(moi){
     document.querySelector("#compte-bienvenue").textContent="Bienvenue, "+moi.nom+" !";
     document.querySelector("#compte-role").textContent=admin
