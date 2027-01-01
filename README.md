@@ -18,6 +18,8 @@ Le jeu tient dans un seul fichier, `index.html` : aucun outil de compilation, au
 | Puzzle spatial | **Le Défi des formes** | Assembler des pièces triangulaires dans la silhouette cible, en 60 secondes. |
 | Rapidité | **Réflexe** | Annoncé, pas encore construit. |
 
+**Règle des parties (tous les jeux en direct)** : une partie compte exactement **3 manches**, puis le jeu s'arrête sur les résultats et l'animateur démarre un autre jeu dans la même session (participants et points conservés, aucun rescannage). Pour les jeux à niveaux, manche 1 **Facile**, manche 2 **Intermédiaire**, manche 3 **Expert/Difficile** — le niveau suit la manche automatiquement. L'Œil de Lynx et Son Mystère combinent rotation des 3 épreuves et progression des niveaux. Mon Correspondant et Les 13 Boules n'ont pas de niveaux : 3 manches, puis arrêt. Aucune 4e manche n'est possible (refus du serveur) ; relancer le même jeu via le menu repart à la manche 1.
+
 ## Comment jouer
 
 - **Tester tout de suite** : « Tester le jeu maintenant, sans inscrits » lance Mon Correspondant avec des joueurs simulés. Chaque jeu du catalogue a aussi son bouton « Voir … », qui ouvre le **mode test** : joueurs fictifs (rapides, lents, sujets aux erreurs, déconnexions simulées…), réglages par jeu, écran central et téléphone d'un joueur, rapport de simulation.

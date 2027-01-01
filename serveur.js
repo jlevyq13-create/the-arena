@@ -217,15 +217,46 @@ function amorcerProprietaire() {
   sauvegarderComptes();
   console.log("Compte propriétaire amorcé depuis les variables d’environnement.");
 }
+// --- Règle générale de Jean (2027-01-01), héritée du Trait impossible :
+// une PARTIE compte exactement 3 manches, puis le jeu s'arrête sur les
+// résultats et l'animateur démarre un autre jeu. Pour les jeux à niveaux,
+// manche 1 Facile, manche 2 Intermédiaire, manche 3 Expert/Difficile.
+// Mon Correspondant et Les 13 Boules n'ont pas de niveaux : même arrêt
+// après 3 manches, sans inventer de difficulté. Tout futur jeu à niveaux
+// ajouté à JEUX_3_MANCHES hérite du mécanisme.
+const NIVEAUX = ["Facile", "Intermédiaire", "Expert"];
+const JEUX_3_MANCHES = new Set(["Réflexe", "Le Grand Défi des devinettes",
+  "L’Espion", "L’Œil de Lynx", "Le Trait impossible", "Anneaux enchevêtrés",
+  "Mon Correspondant", "Le Défi des formes", "Les 13 Boules", "Son Mystère"]);
+const JEUX_SANS_NIVEAU = new Set(["Mon Correspondant", "Les 13 Boules"]);
+const rangPartie = p => p.lancements != null ? p.lancements : (p.traitLancements || 0);
+function synchroniserTrait(p) {
+  if (p.jeu === "Le Trait impossible") {
+    p.traitLancements = rangPartie(p);
+    p.traitTerminee = !!p.partieTerminee;
+  }
+}
+function marquerFinPartie(p) {
+  const mc = p.mancheEnCours;
+  if (JEUX_3_MANCHES.has(p.jeu) && mc && mc.close && rangPartie(p) >= 3) {
+    p.partieTerminee = true; p.manches = 3; synchroniserTrait(p);
+  }
+}
+const messagePartieTerminee = p => "🏁 Partie de " + p.jeu + " terminée : " +
+  (JEUX_SANS_NIVEAU.has(p.jeu)
+    ? "les 3 manches sont jouées. "
+    : "les 3 manches (Facile, Intermédiaire, Expert) sont jouées. ") +
+  "Le jeu est arrêté — choisissez la prochaine partie dans le menu ☰ ou avec « Changer de jeu ».";
 function vuePublique(p) {
   const v = {
     code: p.code, jeu: p.jeu, niveau: p.niveau, manches: p.manches,
     etat: p.etat, manche: p.manche, creeeLe: p.creeeLe, serveurMaintenant: Date.now(),
     // Progression du Trait impossible (demande de Jean) : manche 1 Facile,
     // manche 2 Intermédiaire, manche 3 Expert, puis la partie s'arrête.
+    lancements: rangPartie(p),
     traitLancements: p.traitLancements || 0,
     traitTerminee: !!p.traitTerminee,
-    partieTerminee: !!p.traitTerminee,
+    partieTerminee: !!(p.partieTerminee || p.traitTerminee),
     traitDerniereFigure: p.traitDerniereFigure || null,
     // Inscription des participants : ouverte à l'ouverture de la session,
     // fermée par l'animateur (« Mettre fin à l'inscription ») ou dès qu'une
@@ -364,10 +395,10 @@ const LYNX_F = "🍎 🍌 🍇 🚗 ⚽ 📘 🎩 🐶 🐱 🌻 🔑 🎈".spli
 const LYNX_NIV = [{ c: 5, l: 5, d: 5, o: 9, vue: 15 }, { c: 6, l: 6, d: 5, o: 14, vue: 12 }, { c: 6, l: 7, d: 5, o: 20, vue: 10 }]; // mémorisation : au moins 10 s; Différences : exactement 5 changements, jamais plus (règles de Jean)
 const LYNX_INTRUS = [[["😀","😃"],["🕐","🕑"],["🌕","🌖"]],[["😃","😄"],["🕒","🕞"],["😐","😑"]],[["😄","😁"],["🕙","🕥"],["🌗","🌘"]]];
 const melange = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
-function genererLynx(p) {
-  const niv = { "Facile": 0, "Intermédiaire": 1, "Expert": 2 }[p.niveau] || 0;
+function genererLynx(p, rang) {
+  const niv = rang != null ? rang : ({ "Facile": 0, "Intermédiaire": 1, "Expert": 2 }[p.niveau] || 0);
   const N = LYNX_NIV[niv];
-  const epreuve = (p.manche) % 3; // 0 Différences, 1 Mémoire, 2 Intrus (rotation)
+  const epreuve = (rang != null ? rang : p.manche) % 3; // 0 Différences, 1 Mémoire, 2 Intrus (rotation)
   const base = { type: "lynx", epreuve, duree: epreuve === 1 ? 120 : 180, debut: Date.now(), reponses: {}, close: false, ordre: [] };
   if (epreuve === 0) {
     const g = Array.from({ length: N.c * N.l }, () => LYNX_F[crypto.randomInt(LYNX_F.length)]);
@@ -487,14 +518,14 @@ function formesScore(fig, ps, restant) {
 
 function cloreManche(p) {
   const mc = p.mancheEnCours;
-  if (!mc || mc.close) return;
-  if (mc.type === "espion") { avancerEspion(p); return; }
-  if (mc.type === "correspondant" && !mc.close) { corrAvancer(p, mc); return; }
+  if (!mc || mc.close) { marquerFinPartie(p); return; }
+  if (mc.type === "espion") { avancerEspion(p); marquerFinPartie(p); return; }
+  if (mc.type === "correspondant" && !mc.close) { corrAvancer(p, mc); marquerFinPartie(p); return; }
   if (mc.type === "lynx" && mc.phase === "voir") { mc.phase = "jeu"; mc.debut = Date.now(); return; }
   mc.close = true;
-  // Fin de partie du Trait impossible : après la manche 3 (Expert), la
-  // partie est terminée. Elle ne recommence pas à Facile (demande de Jean).
-  if (mc.type === "trait" && (p.traitLancements || 0) >= 3) p.traitTerminee = true;
+  // Fin de partie (règle générale de Jean) : après la manche 3, la partie
+  // est terminée pour tous les jeux. Elle ne recommence pas à Facile.
+  marquerFinPartie(p);
   for (const [id, r] of Object.entries(mc.reponses)) {
     if (r.credite) continue; // déjà crédité à la validation (L’Œil de Lynx)
     const part = p.participants.find(x => x.id === id);
@@ -669,11 +700,13 @@ async function api(req, res, url) {
     const jeuDemande = String(b.jeu || "Mon Correspondant").slice(0, 60);
     parties[code] = {
       code, jeu: jeuDemande,
-      niveau: ["Facile", "Intermédiaire", "Expert"].includes(b.niveau) ? b.niveau : "Facile",
-      // Le Trait impossible : exactement 3 manches, puis arrêt.
-      manches: jeuDemande === "Le Trait impossible" ? 3 :
+      niveau: JEUX_SANS_NIVEAU.has(jeuDemande) ? "Facile" :
+        (["Facile", "Intermédiaire", "Expert"].includes(b.niveau) ? b.niveau : "Facile"),
+      // Tous les jeux en direct : exactement 3 manches, puis arrêt.
+      manches: JEUX_3_MANCHES.has(jeuDemande) ? 3 :
         Math.min(20, Math.max(1, parseInt(b.manches) || 3)),
-      etat: "attente", manche: 0, traitLancements: 0, traitDerniereFigure: null,
+      etat: "attente", manche: 0, lancements: 0, partieTerminee: false,
+      traitLancements: 0, traitDerniereFigure: null,
       traitTerminee: false, creeeLe: new Date().toISOString(), participants: [], proprietaire: proprietaire.id,
       inscriptionOuverte: true,
       // Mon Correspondant : noms déjà écrits sur les chaises, visibles de tous.
@@ -762,24 +795,24 @@ async function api(req, res, url) {
       // ait à rescanner. Participants et points de la soirée sont conservés.
       cloreManche(p);
       p.jeu = String(b.jeu || "THE ARENA — Salle d’attente").slice(0, 80);
-      if (["Facile", "Intermédiaire", "Expert"].includes(b.niveau)) p.niveau = b.niveau;
-      p.manches = p.jeu === "Le Trait impossible" ? 3 :
+      if (JEUX_SANS_NIVEAU.has(p.jeu)) p.niveau = "Facile";
+      else if (["Facile", "Intermédiaire", "Expert"].includes(b.niveau)) p.niveau = b.niveau;
+      p.manches = JEUX_3_MANCHES.has(p.jeu) ? 3 :
         Math.min(20, Math.max(1, parseInt(b.manches) || p.manches || 3));
       p.chaises = [...new Set((Array.isArray(b.chaises) ? b.chaises : [])
         .map(x => String(x).trim().slice(0, 24)).filter(Boolean))].slice(0, 40);
       p.manche = 0; p.mancheEnCours = null; p.etat = "attente";
+      p.lancements = 0; p.partieTerminee = false;
       p.traitLancements = 0; p.traitDerniereFigure = null; p.traitTerminee = false;
     }
     else if (b.action === "clore") { cloreManche(p); }
     else if (b.action === "manche") {
-      // Après Facile, Intermédiaire et Expert, la partie du Trait
-      // impossible est arrêtée : pas de manche 4, pas de retour à Facile.
-      if (p.jeu === "Le Trait impossible" && (p.traitLancements || 0) >= 3) {
-        cloreManche(p); p.traitTerminee = true; p.manches = 3;
+      // Après les 3 manches, la partie est arrêtée pour tous les jeux :
+      // pas de manche 4, pas de retour à Facile.
+      if (JEUX_3_MANCHES.has(p.jeu) && rangPartie(p) >= 3) {
+        cloreManche(p); marquerFinPartie(p);
         sauvegarder(); diffuser(p.code);
-        return json(res, 409, { erreur: "🏁 Partie du Trait impossible terminée : " +
-          "les 3 manches (Facile, Intermédiaire, Expert) sont jouées. " +
-          "Choisissez la prochaine partie dans le menu ☰ ou avec « Changer de jeu »." });
+        return json(res, 409, { erreur: messagePartieTerminee(p) });
       }
       cloreManche(p); p.mancheEnCours = null; p.etat = "en-cours";
     }
@@ -802,7 +835,19 @@ async function api(req, res, url) {
     if (p.etat === "terminee")
       return json(res, 409, { erreur: "🏁 Cette session est terminée. " +
         "Ouvrez une nouvelle session pour recommencer une soirée." });
+    const jeu3 = JEUX_3_MANCHES.has(p.jeu);
+    const rang = rangPartie(p);
+    if (jeu3 && (p.partieTerminee || rang >= 3)) {
+      marquerFinPartie(p); sauvegarder(); diffuser(p.code);
+      return json(res, 409, { erreur: messagePartieTerminee(p) });
+    }
     cloreManche(p);
+    // Le niveau du formulaire ne fige plus la partie : le rang de la
+    // manche fixe le niveau (1 Facile, 2 Intermédiaire, 3 Expert).
+    if (jeu3 && !JEUX_SANS_NIVEAU.has(p.jeu)) p.niveau = NIVEAUX[rang];
+    const erreurProgression = () => json(res, 409, { erreur:
+      "Progression de " + p.jeu + " : cette manche doit être " + NIVEAUX[rang] +
+      " (manche 1 Facile, manche 2 Intermédiaire, manche 3 Expert)." });
     if (b.type === "boules") {
       const mel = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
       const dispositions = {}, etats = {};
@@ -820,8 +865,9 @@ async function api(req, res, url) {
       const bib = Array.isArray(b.bib) ? b.bib.filter(x => x && x.nom && x.cat) : [];
       if (bib.length < 8)
         return json(res, 409, { erreur: "Bibliothèque de sons insuffisante : approuvez au moins 8 sons dans l’espace administrateur." });
-      const niv = [0, 1, 2].includes(b.niv) ? b.niv : 0;
-      const ep = [1, 2, 3].includes(b.epreuve) ? b.epreuve : (p.manche % 3) + 1;
+      if (jeu3 && b.niv != null && b.niv !== rang) return erreurProgression();
+      const niv = jeu3 ? rang : ([0, 1, 2].includes(b.niv) ? b.niv : 0);
+      const ep = [1, 2, 3].includes(b.epreuve) ? b.epreuve : rang + 1;
       const mel = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
       const parCat = {}; bib.forEach(x => (parCat[x.cat] = parCat[x.cat] || []).push(x));
       const cats = Object.keys(parCat).filter(c => parCat[c].length >= 3);
@@ -865,6 +911,7 @@ async function api(req, res, url) {
       const f = b.figure;
       if (!f || !Array.isArray(f.pieces) || !Array.isArray(f.cible) || !Array.isArray(f.ps0))
         return json(res, 400, { erreur: "Figure invalide." });
+      if (jeu3 && f.diff !== rang) return erreurProgression();
       p.mancheEnCours = {
         type: "formes", figure: f,
         question: "🔷 Le Défi des formes — " + (f.nom || "Figure") +
@@ -890,8 +937,9 @@ async function api(req, res, url) {
     } else if (b.type === "anneaux") {
       if (!b.L || !Array.isArray(b.L.rings) || !Array.isArray(b.L.links))
         return json(res, 400, { erreur: "Puzzle invalide." });
+      if (jeu3 && (b.niv || 0) !== rang) return erreurProgression();
       p.mancheEnCours = {
-        type: "anneaux", L: b.L, niv: b.niv || 0,
+        type: "anneaux", L: b.L, niv: jeu3 ? rang : (b.niv || 0),
         question: "⭕ Anneaux enchevêtrés : tournez les anneaux pour défaire tous les liens. " +
           "La perle blanche est libre; la perle de couleur attend l’anneau de sa couleur.",
         duree: 180, debut: Date.now(), reponses: {}, close: false,
@@ -907,19 +955,16 @@ async function api(req, res, url) {
       // manches suivantes reprennent la progression à leur rang. Même
       // imposée, une figure ne peut pas créer une 4e manche.
       const niveauxTrait = ["Facile", "Intermédiaire", "Expert"];
-      const rangTrait = p.traitLancements || 0;
+      const rangTrait = rang;
       if (rangTrait >= 3) {
-        p.traitTerminee = true; p.manches = 3;
+        p.partieTerminee = true; synchroniserTrait(p); p.manches = 3;
         sauvegarder(); diffuser(p.code);
-        return json(res, 409, { erreur: "🏁 Partie du Trait impossible terminée : " +
-          "les 3 manches (Facile, Intermédiaire, Expert) sont jouées. " +
-          "Choisissez la prochaine partie dans le menu ☰ ou avec « Changer de jeu »." });
+        return json(res, 409, { erreur: messagePartieTerminee(p) });
       }
       const nivAttendu = rangTrait;
       if (!b.figureImposee && b.figure.niv !== nivAttendu)
         return json(res, 409, { erreur: "Progression du Trait impossible : cette manche doit être " +
           niveauxTrait[nivAttendu] + " (manche 1 Facile, manche 2 Intermédiaire, manche 3 Expert)." });
-      p.traitLancements = rangTrait + 1;
       p.manches = 3; p.traitTerminee = false;
       p.traitDerniereFigure = b.figure.nom || null;
       p.niveau = niveauxTrait[b.figure.niv];
@@ -930,7 +975,7 @@ async function api(req, res, url) {
         duree: [60, 90, 120][b.figure.niv], debut: Date.now(), reponses: {}, close: false,
       };
     } else if (b.type === "lynx") {
-      p.mancheEnCours = genererLynx(p);
+      p.mancheEnCours = genererLynx(p, jeu3 ? rang : null);
     } else if (b.type === "espion") {
       if (p.participants.length < 3) return json(res, 409, { erreur: "L’Espion demande au moins 3 participants connectés." });
       const cats = Object.keys(ESPION_CATS).filter(c => p.niveau === "Expert" ? c === "Difficiles" : c !== "Difficiles");
@@ -939,7 +984,7 @@ async function api(req, res, url) {
       const espion = p.participants[crypto.randomInt(p.participants.length)];
       p.mancheEnCours = {
         type: "espion", phase: "indice", categorie,
-        question: "🕵️ L’Espion — catégorie : " + categorie,
+        question: "🕵️ L’Espion (" + p.niveau + ") — catégorie : " + categorie,
         mot: mots[crypto.randomInt(mots.length)], espions: [espion.id],
         indices: {}, accusations: {}, votes: {}, saisies: {}, reponses: {},
         duree: 300, debut: Date.now(), close: false,
@@ -947,14 +992,16 @@ async function api(req, res, url) {
     } else if (b.type === "reflexe") {
       const vitesses = { "Facile": 8, "Intermédiaire": 12, "Expert": 18 }; // % de piste par seconde
       p.mancheEnCours = {
-        type: "reflexe", question: "Arrêtez la voiture dans la zone d'arrêt !",
+        type: "reflexe", question: "🚗 Réflexe (" + p.niveau + ") : arrêtez la voiture dans la zone d'arrêt !",
         cible: Math.round(55 + Math.random() * 35),
         vitesse: vitesses[p.niveau] || 8,
         duree: 60, debut: Date.now(), reponses: {}, close: false,
       };
     } else if (b.type === "choix" && Array.isArray(b.options) && b.options.length >= 2 && b.bonne != null) {
+      if (jeu3 && b.niv != null && b.niv !== rang) return erreurProgression();
       p.mancheEnCours = {
-        type: "choix", question: String(b.question || "").slice(0, 300),
+        type: "choix", niv: jeu3 ? rang : (b.niv || 0),
+        question: String(b.question || "").slice(0, 300),
         options: b.options.slice(0, 6).map(o => String(o).slice(0, 120)),
         bonne: Math.max(0, Math.min(b.options.length - 1, parseInt(b.bonne) || 0)),
         duree: Math.min(120, Math.max(5, parseInt(b.duree) || 20)),
@@ -984,8 +1031,14 @@ async function api(req, res, url) {
     } else if (p.mancheEnCours.type === "trait") {
       programmerClotureTrait(p, p.mancheEnCours);
     }
-    p.manche = Math.min(p.manches, p.manche + 1) || 1;
-    if (p.manche === 0) p.manche = 1;
+    if (jeu3) {
+      p.lancements = rang + 1; p.manches = 3; p.partieTerminee = false;
+      synchroniserTrait(p);
+      p.manche = rang + 1;
+    } else {
+      p.manche = Math.min(p.manches, p.manche + 1) || 1;
+      if (p.manche === 0) p.manche = 1;
+    }
     p.etat = "en-cours";
     p.inscriptionOuverte = false; // lancer une manche ferme l'inscription
     sauvegarder(); diffuser(p.code);
@@ -1038,6 +1091,7 @@ async function api(req, res, url) {
         const attendus = p.participants.length - (mc.gt ? 1 : 0);
         if (Object.keys(mc.saisies).length >= attendus) corrAvancer(p, mc);
       }
+      marquerFinPartie(p);
       sauvegarder(); diffuser(p.code);
       return json(res, 200, { recue: true, close: mc.close, phase: mc.phase });
     }
@@ -1058,6 +1112,7 @@ async function api(req, res, url) {
       mc.saisies[part.id] = v;
       const attendus = mc.phase === "chance" ? 1 : p.participants.length;
       if (Object.keys(mc.saisies).length >= attendus) avancerEspion(p);
+      marquerFinPartie(p);
       sauvegarder(); diffuser(p.code);
       return json(res, 200, { recue: true, close: mc.close, phase: mc.phase });
     }
