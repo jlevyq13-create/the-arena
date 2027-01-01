@@ -180,7 +180,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <label for="anim-son-temps">Son Mystère — temps de réponse (secondes)</label>
 <input id="anim-son-temps" type="number" min="20" max="300" value="60"></div>
 <div id="anim-champ-trait" hidden><label for="anim-trait-figure">Le Trait impossible — figure</label>
-<select id="anim-trait-figure"><option value="0">Au hasard dans le niveau choisi</option></select></div>
+<select id="anim-trait-figure"><option value="0">Au hasard — progression Facile → Intermédiaire → Expert</option></select></div>
 <button>Ouvrir la session Arena</button></form>
 <div id="anim-partie" hidden>
 <div id="anim-inscription" style="text-align:center">
@@ -333,7 +333,7 @@ brut.forEach(([nom,niv,lignes],i)=>{const f=figure([nom,lignes]);f.id=i+1;f.niv=
 const NIV=["Facile","Intermédiaire","Expert"],R={niv:1,n:3,duree:90,fig:0};
 const al=a=>a[Math.random()*a.length|0];
 let msg="";
-function defi(S){const l=FIG.filter(f=>f.niv===R.niv&&!S.deja.includes(f.id)),f=S.m===1&&R.fig?FIG.find(f=>f.id===R.fig):al(l.length?l:FIG.filter(f=>!S.deja.includes(f.id)));S.deja.push(f.id);R.duree=[60,90,120][f.niv];S.D={f};S.essais={};S.quand={};S.phase="jeu";msg=""}
+function defi(S){const nivProg=(S.m-1)%3,l=FIG.filter(f=>f.niv===nivProg&&!S.deja.includes(f.id)),f=S.m===1&&R.fig?FIG.find(f=>f.id===R.fig):al(l.length?l:FIG.filter(f=>f.niv===nivProg));S.deja.push(f.id);R.duree=[60,90,120][f.niv];S.D={f};S.essais={};S.quand={};S.phase="jeu";msg=""}
 function trace(f,Z,envoi,pid,redessin,solution){const NS="http://www.w3.org/2000/svg",svg=document.createElementNS(NS,"svg"),etat=document.createElement("p");
  svg.setAttribute("viewBox","-.6 -.6 9.2 9.2");svg.style.cssText="width:100%;max-width:460px;touch-action:none;background:#171e49;border-radius:12px;display:block;margin:8px auto";
  const n=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);svg.append(e);return e};
@@ -1283,7 +1283,7 @@ const REGLES={
 </ol>
 <p><b>Votre rôle pendant la partie :</b> lancer la manche, laisser les gens réfléchir, et relancer une nouvelle manche quand c’est terminé. Les scores sont calculés par le serveur.</p>`,
 "Les 13 Boules":`<h3>🔴 Les 13 Boules — règles</h3><p>Retourner les boules dans l’ordre 1 à 13. La boule 1 est toujours à la même place; les autres sont mélangées. Une seule erreur et la manche est perdue. 10 points par boule trouvée, +100 si les 13 sont trouvées.</p>`,
-"Le Trait impossible":`<h3>✏️ Le Trait impossible — règles</h3><p>Reproduire la figure d’un seul trait, sans lever le doigt ni repasser sur un segment. Temps : 60 s (Facile), 90 s (Intermédiaire), 120 s (Expert). On peut recommencer tant que le temps reste.</p>`,
+"Le Trait impossible":`<h3>✏️ Le Trait impossible — règles</h3><p>Reproduire la figure d’un seul trait, sans lever le doigt ni repasser sur un segment. Progression des manches : manche 1 Facile, manche 2 Intermédiaire, manche 3 Expert, puis le cycle recommence. Temps : 60 s (Facile), 90 s (Intermédiaire), 120 s (Expert). On peut recommencer tant que le temps reste. Choisir une figure précise ci-dessous l’impose pour le prochain lancement seulement.</p>`,
 "Son Mystère":`<h3>🎧 Son Mystère — règles</h3><p>Trois épreuves d’écoute : le Son intrus, le Son caché et la Séquence sonore. Écouter, puis choisir la bonne réponse. Points : 50 / 75 / 100 selon le niveau. Les sons doivent d’abord être approuvés dans l’espace Administrateur.</p>`,
 "L’Espion":`<h3>🕵️ L’Espion — règles</h3><p>Au moins 3 participants. Tout le monde connaît le mot secret sauf l’espion, qui ne connaît que la catégorie. Indices, discussion, vote : démasquez l’espion sans révéler le mot.</p>`,
 "L’Œil de Lynx":`<h3>👁️ L’Œil de Lynx — règles</h3><p>Trois épreuves d’observation en rotation : trouver les différences, mémoriser une image, repérer l’intrus.</p>`,
@@ -1351,7 +1351,10 @@ JEUX.filter(([n,on])=>on&&ACTIFS[n]!==false).forEach(([n])=>{const o=document.cr
 function libelleSession(p){
   if(!p.jeu||p.jeu.includes("Salle d’attente"))
     return "🏟️ Session Arena — salle d’attente (aucune partie en cours)";
-  return "🏟️ Session Arena · 🎮 Partie : "+p.jeu+" ("+p.niveau+") · 🔁 Manche "+
+  const mc=p.mancheEnCours;
+  const niveauAffiche=(mc&&mc.type==="trait"&&mc.figure&&[0,1,2].includes(mc.figure.niv))
+    ?["Facile","Intermédiaire","Expert"][mc.figure.niv]:p.niveau;
+  return "🏟️ Session Arena · 🎮 Partie : "+p.jeu+" ("+niveauAffiche+") · 🔁 Manche "+
     Math.max(1,p.manche)+"/"+p.manches;
 }
 let codeAnim=null,sourceAnim=null,animVue="accueil",partieAnim=null;
@@ -1975,11 +1978,18 @@ if(btnLancer)btnLancer.onclick=async()=>{
     corps={type:"anneaux",niv,L:window.ANNEAUX.make(niv,seeds[Math.random()*seeds.length|0])};
   }
   else if(partieAnim.jeu==="Le Trait impossible"){
-    const niv={"Facile":0,"Intermédiaire":1,"Expert":2}[partieAnim.niveau]||0;
-    const figs=window.TRAIT.FIG.filter(f=>f.niv===niv);
-    const choisie=window.TRAIT.FIG.find(f=>f.id===+document.querySelector("#anim-trait-figure").value&&f.niv===niv);
-    const f=choisie||(figs.length?figs:window.TRAIT.FIG)[Math.random()*(figs.length||window.TRAIT.FIG.length)|0];
-    corps={type:"trait",figure:{nom:f.nom,P:f.P,E:f.E,niv:f.niv},sol:f.sol};
+    // Progression de Jean : manche 1 Facile, manche 2 Intermédiaire,
+    // manche 3 Expert, puis le cycle recommence — le niveau du formulaire
+    // ne fige plus la partie. Une figure précise choisie dans le formulaire
+    // est imposée pour ce lancement seulement.
+    const choisie=window.TRAIT.FIG.find(f=>f.id===+document.querySelector("#anim-trait-figure").value);
+    const niv=choisie?choisie.niv:((partieAnim.traitLancements||0)%3);
+    let figs=window.TRAIT.FIG.filter(f=>f.niv===niv);
+    if(figs.length>1&&partieAnim.traitDerniereFigure)
+      figs=figs.filter(f=>f.nom!==partieAnim.traitDerniereFigure);
+    const f=choisie||figs[Math.random()*figs.length|0];
+    corps={type:"trait",figure:{id:f.id,nom:f.nom,P:f.P,E:f.E,niv:f.niv},sol:f.sol,
+      figureImposee:!!choisie};
   }
   else if(partieAnim.jeu==="Le Grand Défi des devinettes"&&window.DEVINE){
     const niv={"Facile":0,"Intermédiaire":1,"Expert":2}[partieAnim.niveau];

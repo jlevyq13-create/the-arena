@@ -221,6 +221,10 @@ function vuePublique(p) {
   const v = {
     code: p.code, jeu: p.jeu, niveau: p.niveau, manches: p.manches,
     etat: p.etat, manche: p.manche, creeeLe: p.creeeLe, serveurMaintenant: Date.now(),
+    // Progression du Trait impossible (demande de Jean) : manche 1 Facile,
+    // manche 2 Intermédiaire, manche 3 Expert, puis le cycle recommence.
+    traitLancements: p.traitLancements || 0,
+    traitDerniereFigure: p.traitDerniereFigure || null,
     // Inscription des participants : ouverte à l'ouverture de la session,
     // fermée par l'animateur (« Mettre fin à l'inscription ») ou dès qu'une
     // manche est lancée. Les écrans animateur/TV n'affichent le code et le
@@ -650,7 +654,7 @@ async function api(req, res, url) {
       code, jeu: String(b.jeu || "Mon Correspondant").slice(0, 60),
       niveau: ["Facile", "Intermédiaire", "Expert"].includes(b.niveau) ? b.niveau : "Facile",
       manches: Math.min(20, Math.max(1, parseInt(b.manches) || 3)),
-      etat: "attente", manche: 0, creeeLe: new Date().toISOString(), participants: [], proprietaire: proprietaire.id,
+      etat: "attente", manche: 0, traitLancements: 0, traitDerniereFigure: null, creeeLe: new Date().toISOString(), participants: [], proprietaire: proprietaire.id,
       inscriptionOuverte: true,
       // Mon Correspondant : noms déjà écrits sur les chaises, visibles de tous.
       chaises: [...new Set((Array.isArray(b.chaises) ? b.chaises : [])
@@ -737,12 +741,14 @@ async function api(req, res, url) {
       p.chaises = [...new Set((Array.isArray(b.chaises) ? b.chaises : [])
         .map(x => String(x).trim().slice(0, 24)).filter(Boolean))].slice(0, 40);
       p.manche = 0; p.mancheEnCours = null; p.etat = "attente";
+      p.traitLancements = 0; p.traitDerniereFigure = null;
     }
     else if (b.action === "clore") { cloreManche(p); }
-    else if (b.action === "manche") { cloreManche(p); p.mancheEnCours = null; p.manche = Math.min(p.manches, p.manche + 1); p.etat = "en-cours"; }
+    else if (b.action === "manche") { cloreManche(p); p.mancheEnCours = null; p.etat = "en-cours"; }
+    // « Manche suivante » prépare seulement : c'est le lancement qui avance
+    // le numéro de manche, sinon on sautait un numéro (et un niveau).
     else if (b.action !== "fermer-inscription" && b.action !== "rouvrir-inscription") {
       p.etat = transitions[b.action];
-      if (b.action === "demarrer" && p.manche === 0) p.manche = 1;
       if (b.action === "demarrer" || b.action === "terminer") p.inscriptionOuverte = false;
     }
     sauvegarder(); diffuser(p.code);
@@ -773,7 +779,7 @@ async function api(req, res, url) {
       if (bib.length < 8)
         return json(res, 409, { erreur: "Bibliothèque de sons insuffisante : approuvez au moins 8 sons dans l’espace administrateur." });
       const niv = [0, 1, 2].includes(b.niv) ? b.niv : 0;
-      const ep = [1, 2, 3].includes(b.epreuve) ? b.epreuve : ((p.manche - 1) % 3) + 1;
+      const ep = [1, 2, 3].includes(b.epreuve) ? b.epreuve : (p.manche % 3) + 1;
       const mel = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
       const parCat = {}; bib.forEach(x => (parCat[x.cat] = parCat[x.cat] || []).push(x));
       const cats = Object.keys(parCat).filter(c => parCat[c].length >= 3);
@@ -849,13 +855,28 @@ async function api(req, res, url) {
         duree: 180, debut: Date.now(), reponses: {}, close: false,
       };
     } else if (b.type === "trait") {
-      if (!b.figure || !Array.isArray(b.figure.P) || !Array.isArray(b.figure.E) || !Array.isArray(b.sol))
+      if (!b.figure || !Array.isArray(b.figure.P) || !Array.isArray(b.figure.E) || !Array.isArray(b.sol) ||
+          ![0, 1, 2].includes(b.figure.niv))
         return json(res, 400, { erreur: "Figure invalide." });
+      // Progression demandée par Jean : manche 1 Facile, manche 2
+      // Intermédiaire, manche 3 Expert, puis le cycle recommence. Le niveau
+      // du formulaire ne fige plus toutes les manches. Seule exception :
+      // une figure précise imposée par l'animateur pour ce lancement ; les
+      // manches suivantes reprennent la progression à leur rang.
+      const niveauxTrait = ["Facile", "Intermédiaire", "Expert"];
+      const rangTrait = p.traitLancements || 0;
+      const nivAttendu = rangTrait % 3;
+      if (!b.figureImposee && b.figure.niv !== nivAttendu)
+        return json(res, 409, { erreur: "Progression du Trait impossible : cette manche doit être " +
+          niveauxTrait[nivAttendu] + " (manche 1 Facile, manche 2 Intermédiaire, manche 3 Expert)." });
+      p.traitLancements = rangTrait + 1;
+      p.traitDerniereFigure = b.figure.nom || null;
+      p.niveau = niveauxTrait[b.figure.niv];
       p.mancheEnCours = {
         type: "trait", figure: b.figure, sol: b.sol, essais: {},
-        question: "✏️ Le Trait impossible — " + (b.figure.nom || "Figure") +
+        question: "✏️ Le Trait impossible (" + niveauxTrait[b.figure.niv] + ") — " + (b.figure.nom || "Figure") +
           " : tracez toute la figure d’un seul trait, sans lever le doigt ni repasser sur un segment !",
-        duree: [60, 90, 120][b.figure.niv] || 90, debut: Date.now(), reponses: {}, close: false,
+        duree: [60, 90, 120][b.figure.niv], debut: Date.now(), reponses: {}, close: false,
       };
     } else if (b.type === "lynx") {
       p.mancheEnCours = genererLynx(p);
