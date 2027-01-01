@@ -901,6 +901,10 @@ Je suis une femme. Qui est la mère de la fille de ma fille ?|Ma fille|Moi-même
 Quel est mon lien de sang avec la grand-mère maternelle de mon demi-frère paternel ?|Aucun lien de sang|C’est ma grand-mère|C’est ma tante|C’est ma grand-tante
 Mon mari est fils unique. Qui est l’épouse du fils de ma belle-mère ?|Moi-même|Ma belle-sœur|Ma sœur|Ma mère
 Je suis un homme et ma femme est fille unique. Qui est le gendre de ma belle-mère ?|Moi-même|Mon beau-frère|Mon beau-père|Mon fils`.split("\n").map((l,i)=>{const[q,...o]=l.split("|");return{id:"f"+(i+1),c:10,n:i/6|0,q,o,actif:true}}));
+// Nettoyage des doublons (Jean, 2027-01-01) : mêmes 12 perdantes que
+// côté serveur, exclues du simulateur (réapprouvables dans l'admin
+// pour les parties réelles ; le simulateur garde les anciennes).
+for(const x of BASE)if(["b7","b9","b10","b11","b15","b17","b34","b44","f3","f4","f14","f18"].includes(x.id))x.etat="refusee";
 const Q=new Map(BASE.map(x=>[x.id,x]));
 const R={cat:0,niv:0,n:10,duree:20,bonus:0,son:0,sel:0,q:0};
 const COUL=[["ROUGE","#d7263d","#fff"],["BLEU","#1d4ed8","#fff"],["JAUNE","#ffd60a","#111"],["VERT","#15803d","#fff"]];
