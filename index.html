@@ -167,7 +167,9 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <div id="anim-session-en-cours" hidden style="border:2px solid #3fe0d0;border-radius:12px;padding:12px;margin:10px 0;text-align:left">
 <p id="anim-session-en-cours-texte" style="margin:4px 0;font-weight:600"></p>
 <p style="margin:4px 0;color:#a9b0da">La session reste vivante : les participants restent connectés, personne ne rescanne.</p>
-<button id="anim-reprendre-session">▶ Reprendre la session en cours</button></div>
+<button id="anim-reprendre-session">▶ Reprendre la session en cours</button>
+<button id="anim-terminer-accueil" class="sec" style="border-color:#e63946;color:#ff8fa3">🏁 Terminer la session</button></div>
+<p id="anim-accueil-etat" role="status" style="font-weight:600"></p>
 <form id="form-anim"><label for="anim-jeu">Jeu</label><select id="anim-jeu"></select>
 <div id="anim-regles" style="border:2px solid #f4c65d;border-radius:12px;padding:12px;margin:10px 0;text-align:left"></div>
 <label for="anim-niveau">Niveau</label><select id="anim-niveau"><option>Facile</option><option>Intermédiaire</option><option>Expert</option></select>
@@ -180,7 +182,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <label for="anim-son-temps">Son Mystère — temps de réponse (secondes)</label>
 <input id="anim-son-temps" type="number" min="20" max="300" value="60"></div>
 <div id="anim-champ-trait" hidden><label for="anim-trait-figure">Le Trait impossible — figure</label>
-<select id="anim-trait-figure"><option value="0">Au hasard — progression Facile → Intermédiaire → Expert</option></select></div>
+<select id="anim-trait-figure"><option value="0">Au hasard — progression Facile → Intermédiaire → Expert</option></select><p style="color:#a9b0da;margin:6px 0">Partie de <b>3 manches exactement</b> : Facile, puis Intermédiaire, puis Expert — ensuite la partie s’arrête et attend le prochain jeu.</p></div>
 <button>Ouvrir la session Arena</button></form>
 <div id="anim-partie" hidden>
 <div id="anim-inscription" style="text-align:center">
@@ -202,13 +204,14 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <button id="anim-lancer-manche">🎯 Lancer la manche</button>
 <button id="anim-clore" class="sec">Clore la manche et révéler</button>
 <button id="anim-changer-jeu" class="sec">🔄 Changer de jeu (personne ne rescanne)</button>
+<button id="anim-terminer" class="sec" style="border-color:#e63946;color:#ff8fa3">🏁 Terminer la session (fin de la soirée)</button>
 <button id="anim-rouvrir-inscription" class="sec">📝 Rouvrir l’inscription (revoir le code)</button>
 <button class="sec" id="anim-retour-page">← Retour à la page animateur</button>
 <button class="sec btn-deconnexion">Se déconnecter</button>
 <details style="margin:10px 0"><summary style="cursor:pointer;color:#a9b0da;font-weight:700">Autres contrôles de la session</summary>
 <div class="g"><button id="anim-demarrer" class="sec">▶ Démarrer</button><button id="anim-pause" class="sec">⏸ Pause</button>
 <button id="anim-reprendre" class="sec">▶ Reprendre</button><button id="anim-manche" class="sec">Manche suivante</button></div>
-<button id="anim-terminer" class="sec">Terminer la session Arena</button></details>
+</details>
 </div>
 </div>
 <button class="sec" id="anim-test">Tester avec des joueurs simulés</button>
@@ -333,7 +336,7 @@ brut.forEach(([nom,niv,lignes],i)=>{const f=figure([nom,lignes]);f.id=i+1;f.niv=
 const NIV=["Facile","Intermédiaire","Expert"],R={niv:1,n:3,duree:90,fig:0};
 const al=a=>a[Math.random()*a.length|0];
 let msg="";
-function defi(S){const nivProg=(S.m-1)%3,l=FIG.filter(f=>f.niv===nivProg&&!S.deja.includes(f.id)),f=S.m===1&&R.fig?FIG.find(f=>f.id===R.fig):al(l.length?l:FIG.filter(f=>f.niv===nivProg));S.deja.push(f.id);R.duree=[60,90,120][f.niv];S.D={f};S.essais={};S.quand={};S.phase="jeu";msg=""}
+function defi(S){const nivProg=Math.min(S.m-1,2),l=FIG.filter(f=>f.niv===nivProg&&!S.deja.includes(f.id)),f=S.m===1&&R.fig?FIG.find(f=>f.id===R.fig):al(l.length?l:FIG.filter(f=>f.niv===nivProg));S.deja.push(f.id);R.duree=[60,90,120][f.niv];S.D={f};S.essais={};S.quand={};S.phase="jeu";msg=""}
 function trace(f,Z,envoi,pid,redessin,solution){const NS="http://www.w3.org/2000/svg",svg=document.createElementNS(NS,"svg"),etat=document.createElement("p");
  svg.setAttribute("viewBox","-.6 -.6 9.2 9.2");svg.style.cssText="width:100%;max-width:460px;touch-action:none;background:#171e49;border-radius:12px;display:block;margin:8px auto";
  const n=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);svg.append(e);return e};
@@ -357,8 +360,8 @@ function trace(f,Z,envoi,pid,redessin,solution){const NS="http://www.w3.org/2000
  svg.onpointerup=svg.onpointercancel=ev=>{if(c&&ev.pointerId===ptr)fin(0,"Tracé interrompu. Vous pouvez recommencer !")};
  return{effacer}}
 const A={R,FIG,IMPOSSIBLES,valable,trace,nom:"Le Trait impossible",
-reglages:[["niv",NIV.map((x,i)=>[i,x+" ("+FIG.filter(f=>f.niv===i).length+" figures)"]).filter(([i])=>FIG.some(f=>f.niv===i))],["fig",[[0,"Figures au hasard"],...FIG.map(f=>[f.id,"Commencer par : "+f.nom])]],["n",[[3,"3 défis"],[5,"5 défis"],[8,"8 défis"]]],["duree",[[90,"Temps normal"],[180,"Temps long"],[45,"Temps court"]]]],
-debut(S){S.m=1;S.manches=0;S.deja=[];S.tot={};S.memes=1;defi(S)},
+reglages:[["niv",NIV.map((x,i)=>[i,x+" ("+FIG.filter(f=>f.niv===i).length+" figures)"]).filter(([i])=>FIG.some(f=>f.niv===i))],["fig",[[0,"Figures au hasard"],...FIG.map(f=>[f.id,"Commencer par : "+f.nom])]],["n",[[3,"3 défis : Facile → Intermédiaire → Expert, puis arrêt"]]],["duree",[[90,"Temps normal"],[180,"Temps long"],[45,"Temps court"]]]],
+debut(S){R.n=3;S.m=1;S.manches=0;S.deja=[];S.tot={};S.memes=1;defi(S)},
 duree:S=>S.phase==="corrige"?(S.J.some(p=>p.comp==="manuel")?1e9:5):R.duree,
 attendus:S=>S.phase==="jeu"?S.J.map(p=>p.id):[],
 ecran:S=>S.phase==="fin"?"Classement final":"Défi "+S.m+"/"+R.n+" · "+NIV[S.D.f.niv]+" · "+S.D.f.nom+(S.phase==="jeu"?" · "+Object.keys(S.rep).length+" terminés · "+Math.max(0,Math.round((R.duree-S.age)*.9))+" s":" · solution"),
@@ -1290,7 +1293,7 @@ const REGLES={
 </ol>
 <p><b>Votre rôle pendant la partie :</b> lancer la manche, laisser les gens réfléchir, et relancer une nouvelle manche quand c’est terminé. Les scores sont calculés par le serveur.</p>`,
 "Les 13 Boules":`<h3>🔴 Les 13 Boules — règles</h3><p>Retourner les boules dans l’ordre 1 à 13. La boule 1 est toujours à la même place; les autres sont mélangées. Une seule erreur et la manche est perdue. 10 points par boule trouvée, +100 si les 13 sont trouvées.</p>`,
-"Le Trait impossible":`<h3>✏️ Le Trait impossible — règles</h3><p>Reproduire la figure d’un seul trait, sans lever le doigt ni repasser sur un segment. Progression des manches : manche 1 Facile, manche 2 Intermédiaire, manche 3 Expert, puis le cycle recommence. Temps : 60 s (Facile), 90 s (Intermédiaire), 120 s (Expert). On peut recommencer tant que le temps reste. Choisir une figure précise ci-dessous l’impose pour le prochain lancement seulement.</p>`,
+"Le Trait impossible":`<h3>✏️ Le Trait impossible — règles</h3><p>Reproduire la figure d’un seul trait, sans lever le doigt ni repasser sur un segment. La partie compte exactement 3 manches : manche 1 Facile, manche 2 Intermédiaire, manche 3 Expert — ensuite la partie s’arrête totalement et attend qu’on démarre un autre jeu. Temps : 60 s (Facile), 90 s (Intermédiaire), 120 s (Expert). On peut recommencer tant que le temps reste. Choisir une figure précise ci-dessous l’impose pour le prochain lancement seulement.</p>`,
 "Son Mystère":`<h3>🎧 Son Mystère — règles</h3><p>Trois épreuves d’écoute : le Son intrus, le Son caché et la Séquence sonore. Écouter, puis choisir la bonne réponse. Points : 50 / 75 / 100 selon le niveau. Les sons doivent d’abord être approuvés dans l’espace Administrateur.</p>`,
 "L’Espion":`<h3>🕵️ L’Espion — règles</h3><p>Au moins 3 participants. Tout le monde connaît le mot secret sauf l’espion, qui ne connaît que la catégorie. Indices, discussion, vote : démasquez l’espion sans révéler le mot.</p>`,
 "L’Œil de Lynx":`<h3>👁️ L’Œil de Lynx — règles</h3><p>Trois épreuves d’observation en rotation : trouver les différences, mémoriser une image, repérer l’intrus.</p>`,
@@ -1305,6 +1308,9 @@ const REGLES={
   champ("#anim-champ-chaises","Mon Correspondant");
   champ("#anim-champ-son","Son Mystère");
   champ("#anim-champ-trait","Le Trait impossible");
+  const champManches=document.querySelector("#anim-manches");
+  if(champManches){if(sel.value==="Le Trait impossible"){champManches.value=3;champManches.disabled=true}
+   else champManches.disabled=false}
   if(!REGLES[sel.value])return;
   const b=document.createElement("button");
   b.textContent="🔊 Écouter les règles";
@@ -1402,12 +1408,23 @@ function afficherAnim(p){partieAnim=p;
     const qr=document.querySelector("#anim-qr");qr.innerHTML="";delete qr.dataset.code;
     document.querySelector("#anim-titre").textContent=libelleSession(p);
     const mancheActive=p.mancheEnCours&&!p.mancheEnCours.close;
+    const traitFini=!!p.traitTerminee&&p.etat!=="terminee";
     document.querySelector("#anim-invitation").textContent=
-      p.etat==="terminee"?"🏁 Session terminée. Merci à tous !"
+      p.etat==="terminee"?"🏁 Session terminée — la soirée est finie. Merci à tous ! Ouvrez une nouvelle session pour recommencer."
+      :traitFini?"🏁 Partie du Trait impossible terminée : les 3 manches (Facile, Intermédiaire, Expert) sont jouées. Le jeu est arrêté — choisissez la prochaine partie dans le menu ☰ ou avec « Changer de jeu », ou terminez la session. Les participants restent connectés avec leurs points."
       :mancheActive?""
       :(p.jeu&&!p.jeu.includes("Salle d’attente"))
         ?"✅ Inscription terminée — commencez la partie de "+p.jeu+" : lancez la manche 1, ou changez de jeu dans le menu ☰."
         :"✅ Inscription terminée — commencez une partie : choisissez un jeu dans le menu ☰, puis lancez la manche 1.";
+    // Aucun relancement accidentel : partie Trait finie ou session finie,
+    // les boutons de lancement disparaissent.
+    const bloquerLancement=traitFini||p.etat==="terminee";
+    document.querySelector("#anim-lancer-manche").hidden=bloquerLancement;
+    document.querySelector("#anim-clore").hidden=bloquerLancement;
+    const btnMancheSuiv=document.querySelector("#anim-manche");
+    if(btnMancheSuiv)btnMancheSuiv.disabled=bloquerLancement;
+    document.querySelector("#anim-changer-jeu").hidden=p.etat==="terminee";
+    document.querySelector("#anim-terminer").hidden=p.etat==="terminee";
     document.querySelector("#anim-etat").textContent=(p.etat==="attente"||!p.manche)
       ?"Les participants sont dans la salle d’attente, points conservés d’une partie à l’autre."
       :ETATS[p.etat];
@@ -1415,7 +1432,8 @@ function afficherAnim(p){partieAnim=p;
       p.etat==="terminee"||mancheActive;
     remplirJoueurs("#anim-joueurs",p,true);zoneManche("#anim-manche-zone",p,"animateur");
   }
-  if(p.etat==="terminee"){try{localStorage.removeItem("arena-session-animateur")}catch(e){}}
+  if(p.etat==="terminee"){try{localStorage.removeItem("arena-session-animateur")}catch(e){}
+    window.__arenaCode=null}
   majVueAnim();
 }
 function attacherSessionAnim(partie,vue){
@@ -1455,9 +1473,31 @@ if(btnReprendre)btnReprendre.onclick=()=>window.ARENA_ANIM_SESSION();
     if(p.etat==="terminee"){try{localStorage.removeItem("arena-session-animateur")}catch(e){}return}
     attacherSessionAnim(p,"accueil");
   }catch(e){}})();
-[["#anim-demarrer","demarrer"],["#anim-pause","pause"],["#anim-reprendre","reprendre"],["#anim-manche","manche"],["#anim-terminer","terminer"],["#anim-fermer-inscription","fermer-inscription"],["#anim-rouvrir-inscription","rouvrir-inscription"]]
-.forEach(([sel,action])=>{const b=document.querySelector(sel);if(b)b.onclick=()=>{if(codeAnim)
-  fetch("/api/parties/"+codeAnim+"/controle",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action})})}});
+async function controleAnim(action){
+  if(!codeAnim)return;
+  if(action==="terminer"&&!confirm("Terminer la session ?\n\nC’est la fin de la soirée : les participants et la télévision verront la session terminée, et elle ne pourra pas être reprise, même après déconnexion ou fermeture de la page.\n\nPour seulement changer de jeu, annulez et utilisez le menu ☰."))
+    return;
+  let r,rep;
+  try{r=await fetch("/api/parties/"+codeAnim+"/controle",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action})});
+    rep=await r.json().catch(()=>({}))}catch(e){rep={}}
+  if(!r||!r.ok){const el=document.querySelector("#anim-etat");
+    if(el)el.textContent="⚠️ "+((rep&&rep.erreur)||"Action non reçue par le serveur. Vérifiez la connexion, puis réessayez.");
+    return}
+  if(action==="terminer"){
+    // Soirée finie : on oublie la session sur cet appareil, aucun encadré
+    // « Reprendre » ne reviendra, même après reconnexion.
+    try{localStorage.removeItem("arena-session-animateur")}catch(e){}
+    if(sourceAnim)sourceAnim.close();sourceAnim=null;
+    codeAnim=null;window.__arenaCode=null;partieAnim=null;animVue="accueil";
+    document.querySelector("#anim-partie").hidden=true;
+    majVueAnim();
+    const el=document.querySelector("#anim-accueil-etat");
+    if(el)el.textContent="🏁 Session terminée. La soirée est finie — ouvrez une nouvelle session quand vous voudrez recommencer.";
+    scrollTo(0,0);
+  }
+}
+[["#anim-demarrer","demarrer"],["#anim-pause","pause"],["#anim-reprendre","reprendre"],["#anim-manche","manche"],["#anim-terminer","terminer"],["#anim-terminer-accueil","terminer"],["#anim-fermer-inscription","fermer-inscription"],["#anim-rouvrir-inscription","rouvrir-inscription"]]
+.forEach(([sel,action])=>{const b=document.querySelector(sel);if(b)b.onclick=()=>controleAnim(action)});
 
 // Compte à rebours de départ 3-2-1-GO, réglé sur l’heure du serveur :
 // le même sur la télévision, chez l’animateur et sur chaque téléphone.
@@ -2017,11 +2057,14 @@ if(btnLancer)btnLancer.onclick=async()=>{
   }
   else if(partieAnim.jeu==="Le Trait impossible"){
     // Progression de Jean : manche 1 Facile, manche 2 Intermédiaire,
-    // manche 3 Expert, puis le cycle recommence — le niveau du formulaire
+    // manche 3 Expert, puis la partie s'arrête — le niveau du formulaire
     // ne fige plus la partie. Une figure précise choisie dans le formulaire
-    // est imposée pour ce lancement seulement.
+    // est imposée pour ce lancement seulement, sans créer de 4e manche.
+    if((partieAnim.traitLancements||0)>=3||partieAnim.traitTerminee){
+      document.querySelector("#anim-etat").textContent="🏁 Partie du Trait impossible terminée : les 3 manches sont jouées. Choisissez la prochaine partie dans le menu ☰ ou avec « Changer de jeu ».";
+      return}
     const choisie=window.TRAIT.FIG.find(f=>f.id===+document.querySelector("#anim-trait-figure").value);
-    const niv=choisie?choisie.niv:((partieAnim.traitLancements||0)%3);
+    const niv=choisie?choisie.niv:(partieAnim.traitLancements||0);
     let figs=window.TRAIT.FIG.filter(f=>f.niv===niv);
     if(figs.length>1&&partieAnim.traitDerniereFigure)
       figs=figs.filter(f=>f.nom!==partieAnim.traitDerniereFigure);
@@ -2039,19 +2082,30 @@ if(btnLancer)btnLancer.onclick=async()=>{
     document.querySelector("#anim-etat").textContent="Le module en direct de « "+partieAnim.jeu+" » n’est pas encore branché : utilisez le mode test (simulateur) pour ce jeu, ou choisissez Réflexe / Devinettes en direct.";
     return;
   }
-  await fetch("/api/parties/"+codeAnim+"/manche",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(corps)});
+  let r,rep;
+  try{r=await fetch("/api/parties/"+codeAnim+"/manche",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(corps)});
+    rep=await r.json().catch(()=>({}))}catch(e){rep={}}
+  if(!r||!r.ok)document.querySelector("#anim-etat").textContent=
+    "⚠️ "+((rep&&rep.erreur)||"Manche non reçue par le serveur. Vérifiez la connexion, puis réessayez.");
 };
 
 window.ARENA_CHANGER_JEU=async()=>{
   if(!window.__arenaCode)return false;
   const jeu=document.querySelector("#anim-jeu").value;
   if(!jeu){document.querySelector("#anim-etat").textContent="Choisissez d’abord un jeu dans le menu ☰ ou le formulaire.";return false}
-  await fetch("/api/parties/"+window.__arenaCode+"/controle",{method:"POST",headers:{"Content-Type":"application/json"},
+  let r,rep;
+  try{r=await fetch("/api/parties/"+window.__arenaCode+"/controle",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({action:"changer-jeu",jeu,
       niveau:document.querySelector("#anim-niveau").value,
-      manches:document.querySelector("#anim-manches").value,
+      manches:jeu==="Le Trait impossible"?3:document.querySelector("#anim-manches").value,
       chaises:jeu==="Mon Correspondant"?document.querySelector("#anim-chaises").value.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean):[]})});
-  document.querySelector("#anim-etat").textContent="Nouveau jeu : "+jeu+". Touchez « Lancer la manche » quand vous êtes prêt — personne n’a besoin de rescanner.";
+    rep=await r.json().catch(()=>({}))}catch(e){rep={}}
+  if(!r||!r.ok){document.querySelector("#anim-etat").textContent=
+    "⚠️ "+((rep&&rep.erreur)||"Changement de jeu non reçu par le serveur. Vérifiez la connexion, puis réessayez.");
+    return false}
+  document.querySelector("#anim-etat").textContent="Nouveau jeu : "+jeu+
+    (jeu==="Le Trait impossible"?" — 3 manches (Facile, Intermédiaire, Expert), puis la partie s’arrête.":"")+
+    " Touchez « Lancer la manche » quand vous êtes prêt — personne n’a besoin de rescanner.";
   return true};
 (()=>{const b=document.querySelector("#anim-changer-jeu");
  if(b)b.onclick=()=>window.ARENA_CHANGER_JEU()})();
@@ -2073,7 +2127,11 @@ function afficherTv(code){
     qr.style.display=inscription?"":"none";
     if(inscription){if(qr.dataset.code!==p.code){qr.dataset.code=p.code;window.ARENA_QR(p.code,"#tv-qr",null)}}
     else{qr.innerHTML="";delete qr.dataset.code}
-    document.querySelector("#tv-etat").textContent=inscription
+    document.querySelector("#tv-etat").textContent=p.etat==="terminee"
+      ?"🏁 Session terminée — la soirée est finie. Merci à tous !"
+      :p.traitTerminee
+      ?"🏁 Partie du Trait impossible terminée — les 3 manches sont jouées. Voici les résultats et le classement; l’animateur va choisir la prochaine partie !"
+      :inscription
       ?"📝 Inscription en cours — scannez le QR ou entrez le code pour entrer dans la session !"
       :enAttente
         ?((p.jeu&&!p.jeu.includes("Salle d’attente"))
@@ -2136,7 +2194,7 @@ document.querySelector("#form-rejoindre").onsubmit=async e=>{
       // Écran vierge entre les jeux : dès que l’animateur change de jeu (ou
       // termine), l’ancien jeu disparaît du téléphone. Il ne reste que la
       // carte d’attente avec les points accumulés et le prochain jeu.
-      const enAttente=(p.etat==="attente"||p.etat==="creation"||p.etat==="terminee"||!p.manche);
+      const enAttente=(p.etat==="attente"||p.etat==="creation"||p.etat==="terminee"||!p.manche||p.traitTerminee);
       document.querySelector("#participant-live").hidden=enAttente;
       etat.hidden=!enAttente;
       if(enAttente){
@@ -2145,7 +2203,11 @@ document.querySelector("#form-rejoindre").onsubmit=async e=>{
         const cp=document.querySelector("#carte-points");
         if(cp)cp.textContent=moi?("⭐ "+moi.points+" points"+(rang?" · rang "+rang+"/"+p.participants.length:"")):"";
         const cn=document.querySelector("#carte-prochain");
-        if(cn)cn.textContent=(p.jeu&&!p.jeu.includes("Salle d’attente"))
+        if(cn)cn.textContent=p.etat==="terminee"
+          ?"🏁 Session terminée — la soirée est finie. Merci d’avoir joué !"
+          :p.traitTerminee
+          ?"🏁 Partie du Trait impossible terminée — l’animateur choisira la prochaine partie, restez prêt !"
+          :(p.jeu&&!p.jeu.includes("Salle d’attente"))
           ?"Prochain jeu : "+p.jeu+" — l’animateur va le lancer, restez prêt !"
           :"L’animateur choisira le prochain jeu…";
         const zm=document.querySelector("#participant-manche");if(zm)zm.innerHTML="";
@@ -2196,7 +2258,8 @@ async function rafraichir(){
     try{const s=await (await fetch("/api/compte/mes-sessions")).json();
       const ul=document.querySelector("#compte-sessions");ul.replaceChildren();
       (s.sessions||[]).forEach(x=>{const li=document.createElement("li");
-        li.textContent="Session "+x.code+" — "+x.jeu+" ("+x.niveau+"), "+x.participants+" participant(s), "+x.etat+" ";
+        li.textContent="Session "+x.code+" — "+x.jeu+" ("+x.niveau+"), "+x.participants+" participant(s), "+
+          (x.etat==="terminee"?"🏁 terminée (non reprenable)":x.etat)+" ";
         if(x.etat!=="terminee"&&window.ARENA_REPRENDRE_SESSION){
           const b=document.createElement("button");b.className="sec";b.textContent="▶ Reprendre";
           b.onclick=()=>window.ARENA_REPRENDRE_SESSION(x.code);li.append(b)}

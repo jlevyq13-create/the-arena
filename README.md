@@ -12,7 +12,7 @@ Le jeu tient dans un seul fichier, `index.html` : aucun outil de compilation, au
 | Observation | **L'Œil de Lynx** | Trois épreuves : Différences, Mémoire et Intrus. |
 | Écoute | **Son Mystère** | Reconnaître des sons et répondre avant les autres. |
 | Déduction et bluff | **L'Espion** | Tous connaissent le mot secret, sauf l'espion : indices, discussion, vote secret, dernière chance. Modes classique, double espion et expert. |
-| Logique et tracé | **Le Trait impossible** | Tracer une figure géométrique d'un seul trait, sans lever le doigt ni repasser sur un segment. |
+| Logique et tracé | **Le Trait impossible** | Tracer une figure géométrique d'un seul trait, sans lever le doigt ni repasser sur un segment. Partie de 3 manches exactement (Facile, Intermédiaire, Expert), puis la partie s'arrête et attend le prochain jeu ; « Terminer la session » (bouton visible chez l'animateur) met fin à la soirée, sans reprise possible. |
 | Puzzle | **Anneaux enchevêtrés** | Tourner les anneaux pour défaire les liens. |
 | Quiz | **Le Grand Défi des devinettes** | Questions à choix de couleurs, classées par catégorie (amusantes, logique, pièges, animaux, objets, nature, réflexion, vocabulaire, calcul mental, culture générale, liens de famille) et par niveau (facile, intermédiaire, expert), avec administration des questions. |
 | Puzzle spatial | **Le Défi des formes** | Assembler des pièces triangulaires dans la silhouette cible, en 60 secondes. |

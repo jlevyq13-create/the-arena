@@ -222,8 +222,10 @@ function vuePublique(p) {
     code: p.code, jeu: p.jeu, niveau: p.niveau, manches: p.manches,
     etat: p.etat, manche: p.manche, creeeLe: p.creeeLe, serveurMaintenant: Date.now(),
     // Progression du Trait impossible (demande de Jean) : manche 1 Facile,
-    // manche 2 Intermédiaire, manche 3 Expert, puis le cycle recommence.
+    // manche 2 Intermédiaire, manche 3 Expert, puis la partie s'arrête.
     traitLancements: p.traitLancements || 0,
+    traitTerminee: !!p.traitTerminee,
+    partieTerminee: !!p.traitTerminee,
     traitDerniereFigure: p.traitDerniereFigure || null,
     // Inscription des participants : ouverte à l'ouverture de la session,
     // fermée par l'animateur (« Mettre fin à l'inscription ») ou dès qu'une
@@ -490,6 +492,9 @@ function cloreManche(p) {
   if (mc.type === "correspondant" && !mc.close) { corrAvancer(p, mc); return; }
   if (mc.type === "lynx" && mc.phase === "voir") { mc.phase = "jeu"; mc.debut = Date.now(); return; }
   mc.close = true;
+  // Fin de partie du Trait impossible : après la manche 3 (Expert), la
+  // partie est terminée. Elle ne recommence pas à Facile (demande de Jean).
+  if (mc.type === "trait" && (p.traitLancements || 0) >= 3) p.traitTerminee = true;
   for (const [id, r] of Object.entries(mc.reponses)) {
     if (r.credite) continue; // déjà crédité à la validation (L’Œil de Lynx)
     const part = p.participants.find(x => x.id === id);
@@ -661,11 +666,15 @@ async function api(req, res, url) {
     if (!proprietaire) return json(res, 401, { erreur: "Connectez-vous à votre compte pour ouvrir une session Arena." });
     const b = await corps(req);
     let code; do { code = String(100000 + crypto.randomInt(900000)); } while (parties[code]);
+    const jeuDemande = String(b.jeu || "Mon Correspondant").slice(0, 60);
     parties[code] = {
-      code, jeu: String(b.jeu || "Mon Correspondant").slice(0, 60),
+      code, jeu: jeuDemande,
       niveau: ["Facile", "Intermédiaire", "Expert"].includes(b.niveau) ? b.niveau : "Facile",
-      manches: Math.min(20, Math.max(1, parseInt(b.manches) || 3)),
-      etat: "attente", manche: 0, traitLancements: 0, traitDerniereFigure: null, creeeLe: new Date().toISOString(), participants: [], proprietaire: proprietaire.id,
+      // Le Trait impossible : exactement 3 manches, puis arrêt.
+      manches: jeuDemande === "Le Trait impossible" ? 3 :
+        Math.min(20, Math.max(1, parseInt(b.manches) || 3)),
+      etat: "attente", manche: 0, traitLancements: 0, traitDerniereFigure: null,
+      traitTerminee: false, creeeLe: new Date().toISOString(), participants: [], proprietaire: proprietaire.id,
       inscriptionOuverte: true,
       // Mon Correspondant : noms déjà écrits sur les chaises, visibles de tous.
       chaises: [...new Set((Array.isArray(b.chaises) ? b.chaises : [])
@@ -731,6 +740,12 @@ async function api(req, res, url) {
     const b = await corps(req);
     const transitions = { demarrer: "en-cours", pause: "pause", reprendre: "en-cours", terminer: "terminee", manche: null, clore: null, "changer-jeu": null, "fermer-inscription": null, "rouvrir-inscription": null };
     if (!(b.action in transitions)) return json(res, 400, { erreur: "Action inconnue" });
+    // Une session terminée est terminée pour de bon : aucun contrôle
+    // (changer de jeu, démarrer, manche…) ne la ressuscite. Seul
+    // « terminer » répété est accepté, sans effet.
+    if (p.etat === "terminee" && b.action !== "terminer")
+      return json(res, 409, { erreur: "🏁 Cette session est terminée. " +
+        "Ouvrez une nouvelle session pour recommencer une soirée." });
     if (b.action === "fermer-inscription") {
       // Le code et le QR disparaissent des écrans animateur et télévision;
       // plus aucun nouveau participant ne peut entrer.
@@ -748,17 +763,30 @@ async function api(req, res, url) {
       cloreManche(p);
       p.jeu = String(b.jeu || "THE ARENA — Salle d’attente").slice(0, 80);
       if (["Facile", "Intermédiaire", "Expert"].includes(b.niveau)) p.niveau = b.niveau;
-      p.manches = Math.min(20, Math.max(1, parseInt(b.manches) || p.manches || 3));
+      p.manches = p.jeu === "Le Trait impossible" ? 3 :
+        Math.min(20, Math.max(1, parseInt(b.manches) || p.manches || 3));
       p.chaises = [...new Set((Array.isArray(b.chaises) ? b.chaises : [])
         .map(x => String(x).trim().slice(0, 24)).filter(Boolean))].slice(0, 40);
       p.manche = 0; p.mancheEnCours = null; p.etat = "attente";
-      p.traitLancements = 0; p.traitDerniereFigure = null;
+      p.traitLancements = 0; p.traitDerniereFigure = null; p.traitTerminee = false;
     }
     else if (b.action === "clore") { cloreManche(p); }
-    else if (b.action === "manche") { cloreManche(p); p.mancheEnCours = null; p.etat = "en-cours"; }
+    else if (b.action === "manche") {
+      // Après Facile, Intermédiaire et Expert, la partie du Trait
+      // impossible est arrêtée : pas de manche 4, pas de retour à Facile.
+      if (p.jeu === "Le Trait impossible" && (p.traitLancements || 0) >= 3) {
+        cloreManche(p); p.traitTerminee = true; p.manches = 3;
+        sauvegarder(); diffuser(p.code);
+        return json(res, 409, { erreur: "🏁 Partie du Trait impossible terminée : " +
+          "les 3 manches (Facile, Intermédiaire, Expert) sont jouées. " +
+          "Choisissez la prochaine partie dans le menu ☰ ou avec « Changer de jeu »." });
+      }
+      cloreManche(p); p.mancheEnCours = null; p.etat = "en-cours";
+    }
     // « Manche suivante » prépare seulement : c'est le lancement qui avance
     // le numéro de manche, sinon on sautait un numéro (et un niveau).
     else if (b.action !== "fermer-inscription" && b.action !== "rouvrir-inscription") {
+      if (b.action === "terminer") cloreManche(p); // résultats figés, puis soirée finie
       p.etat = transitions[b.action];
       if (b.action === "demarrer" || b.action === "terminer") p.inscriptionOuverte = false;
     }
@@ -771,6 +799,9 @@ async function api(req, res, url) {
   // (question + options) et "reflexe" (arrêter la voiture sur la cible).
   if (sous === "/manche" && req.method === "POST") {
     const b = await corps(req);
+    if (p.etat === "terminee")
+      return json(res, 409, { erreur: "🏁 Cette session est terminée. " +
+        "Ouvrez une nouvelle session pour recommencer une soirée." });
     cloreManche(p);
     if (b.type === "boules") {
       const mel = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
@@ -870,17 +901,26 @@ async function api(req, res, url) {
           ![0, 1, 2].includes(b.figure.niv))
         return json(res, 400, { erreur: "Figure invalide." });
       // Progression demandée par Jean : manche 1 Facile, manche 2
-      // Intermédiaire, manche 3 Expert, puis le cycle recommence. Le niveau
+      // Intermédiaire, manche 3 Expert, puis la partie s'arrête. Le niveau
       // du formulaire ne fige plus toutes les manches. Seule exception :
       // une figure précise imposée par l'animateur pour ce lancement ; les
-      // manches suivantes reprennent la progression à leur rang.
+      // manches suivantes reprennent la progression à leur rang. Même
+      // imposée, une figure ne peut pas créer une 4e manche.
       const niveauxTrait = ["Facile", "Intermédiaire", "Expert"];
       const rangTrait = p.traitLancements || 0;
-      const nivAttendu = rangTrait % 3;
+      if (rangTrait >= 3) {
+        p.traitTerminee = true; p.manches = 3;
+        sauvegarder(); diffuser(p.code);
+        return json(res, 409, { erreur: "🏁 Partie du Trait impossible terminée : " +
+          "les 3 manches (Facile, Intermédiaire, Expert) sont jouées. " +
+          "Choisissez la prochaine partie dans le menu ☰ ou avec « Changer de jeu »." });
+      }
+      const nivAttendu = rangTrait;
       if (!b.figureImposee && b.figure.niv !== nivAttendu)
         return json(res, 409, { erreur: "Progression du Trait impossible : cette manche doit être " +
           niveauxTrait[nivAttendu] + " (manche 1 Facile, manche 2 Intermédiaire, manche 3 Expert)." });
       p.traitLancements = rangTrait + 1;
+      p.manches = 3; p.traitTerminee = false;
       p.traitDerniereFigure = b.figure.nom || null;
       p.niveau = niveauxTrait[b.figure.niv];
       p.mancheEnCours = {
