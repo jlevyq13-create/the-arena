@@ -100,3 +100,15 @@ l'animateur met fin à l'inscription, code et QR disparaissent des deux
 participant ne peut entrer (refus côté serveur) jusqu'à ce que l'animateur
 rouvre l'inscription. Un participant déjà inscrit peut toujours se
 reconnecter avec le même appareil.
+
+Connexion au compte : bouton « Se déconnecter » dans les espaces animateur
+(première page, inscription, partie), administrateur et compte. Le cookie
+de connexion est un cookie de session du navigateur (aucune durée de
+30 jours) : fermer complètement le navigateur ferme la connexion, un
+simple rechargement reste connecté. La page signale aussi sa fermeture au
+serveur, qui invalide la connexion après un court délai de grâce si aucune
+page du compte ne réapparaît (couvre les navigateurs de téléphone qui
+restaurent les cookies). La session Arena en cours n'est jamais terminée
+par une déconnexion ou une fermeture de page : elle reste vivante,
+participants et points intacts, et reprenable après reconnexion
+(encadré « Session en cours » ou « Mes sessions »).

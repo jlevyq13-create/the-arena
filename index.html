@@ -64,6 +64,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <p>⚠️ Répétition seulement : ce code ne connecte aucun téléphone. Pour une vraie partie, créez-la dans l’espace Animateur, qui donne le vrai code et le QR code.</p><button onclick="window.ARENA_ESPACE&&window.ARENA_ESPACE('espace-animateur')">Aller à l’espace Animateur</button>
 </section><section id="jeu" hidden><button class="sec" id="quit">Quitter la répétition</button><div id="scene"></div></section><section id="test" hidden><button class="sec" id="sortir">Quitter le mode test</button><div id="sim"></div></section><section id="devi" hidden></section><section id="espace-admin" hidden>
 <button class="sec" data-espace="accueil">Retour à l’accueil</button>
+<button class="sec btn-deconnexion">Se déconnecter</button>
 <h2>🛠️ Espace administrateur</h2>
 <p>Gestion de la plateforme, sans intervenir dans une partie en cours.</p>
 <button class="sec" id="admin-devinettes">Gérer les devinettes</button>
@@ -105,7 +106,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <label for="profil-actuel">Mot de passe actuel (pour le changer)</label><input id="profil-actuel" type="password" autocomplete="current-password">
 <label for="profil-nouveau">Nouveau mot de passe</label><input id="profil-nouveau" type="password" autocomplete="new-password">
 <button>Enregistrer</button></form></details>
-<button class="sec" id="compte-deconnexion">Se déconnecter</button>
+<button class="sec btn-deconnexion" id="compte-deconnexion">Se déconnecter</button>
 </div>
 <div id="compte-formulaires">
 <h3>Se connecter</h3>
@@ -156,6 +157,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 </section>
 <section id="espace-animateur" hidden>
 <button class="sec" id="anim-retour" data-espace="accueil">Retour à l’accueil</button>
+<button class="sec btn-deconnexion" id="anim-deconnexion">Se déconnecter</button>
 <h2 id="anim-entete">🎤 Espace animateur</h2>
 <details id="anim-vocab" style="margin:10px 0"><summary style="cursor:pointer;color:#3fe0d0;font-weight:700">🏟️ Session · 🎮 Partie · 🔁 Manche — c’est quoi ?</summary>
 <div style="border:2px solid #3fe0d0;border-radius:12px;padding:12px;margin:10px 0;text-align:left">
@@ -189,6 +191,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <h3>Participants inscrits</h3><ul id="anim-joueurs-inscription"></ul>
 <button id="anim-fermer-inscription">✅ Mettre fin à l’inscription</button>
 <button class="sec" id="anim-retour-page-inscription">← Retour à la page animateur</button>
+<p style="margin:6px 0"><button class="sec btn-deconnexion" style="opacity:.75">Se déconnecter</button></p><p style="color:#a9b0da;font-size:.9rem">Se déconnecter ne termine pas la session : elle reste reprenable après reconnexion.</p>
 </div>
 <div id="anim-commande" hidden>
 <h3 id="anim-titre"></h3>
@@ -201,6 +204,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <button id="anim-changer-jeu" class="sec">🔄 Changer de jeu (personne ne rescanne)</button>
 <button id="anim-rouvrir-inscription" class="sec">📝 Rouvrir l’inscription (revoir le code)</button>
 <button class="sec" id="anim-retour-page">← Retour à la page animateur</button>
+<button class="sec btn-deconnexion">Se déconnecter</button>
 <details style="margin:10px 0"><summary style="cursor:pointer;color:#a9b0da;font-weight:700">Autres contrôles de la session</summary>
 <div class="g"><button id="anim-demarrer" class="sec">▶ Démarrer</button><button id="anim-pause" class="sec">⏸ Pause</button>
 <button id="anim-reprendre" class="sec">▶ Reprendre</button><button id="anim-manche" class="sec">Manche suivante</button></div>
@@ -1357,6 +1361,7 @@ function majVueAnim(){
   document.querySelector("#anim-partie").hidden=!enSession;
   document.querySelector("#form-anim").hidden=enSession;
   document.querySelector("#anim-retour").hidden=enSession;
+  const bd=document.querySelector("#anim-deconnexion");if(bd)bd.hidden=enSession;
   document.querySelector("#anim-entete").hidden=enSession&&!!(p&&p.inscriptionOuverte);
   document.querySelector("#anim-vocab").hidden=enSession;
   document.querySelector("#anim-test").hidden=enSession;
@@ -1421,6 +1426,13 @@ if(formAnim)formAnim.onsubmit=async e=>{e.preventDefault();
 };
 ["#anim-retour-page","#anim-retour-page-inscription"].forEach(sel=>{
   const b=document.querySelector(sel);if(b)b.onclick=()=>window.ARENA_ANIM_ACCUEIL()});
+window.ARENA_REPRENDRE_SESSION=async code=>{
+  try{const r=await fetch("/api/parties/"+encodeURIComponent(code));
+    if(!r.ok)return false;const p=await r.json();
+    if(p.etat==="terminee")return false;
+    attacherSessionAnim(p,"session");
+    if(window.ARENA_ESPACE)window.ARENA_ESPACE("espace-animateur");
+    return true}catch(e){return false}};
 const btnReprendre=document.querySelector("#anim-reprendre-session");
 if(btnReprendre)btnReprendre.onclick=()=>window.ARENA_ANIM_SESSION();
 // Reprise après rechargement : la session durable est retrouvée, mais on
@@ -2069,6 +2081,12 @@ async function rafraichir(){
     document.querySelector("#compte-proprietaire").hidden=!!r.proprietaireExiste;
   }catch(e){moi=null}
   const admin=moi&&moi.role==="administrateur";
+  // Sans connexion, l'espace animateur (et admin) n'est pas accessible :
+  // « Ouvrir une session » et les adresses directes mènent à la connexion.
+  if(!moi){const sec=[...document.querySelectorAll("main > section")].find(x=>!x.hidden);
+    if(sec&&(sec.id==="espace-animateur"||sec.id==="espace-admin")){
+      window.ARENA_ESPACE("espace-compte");
+      etat.textContent="Connectez-vous ou créez un compte pour ouvrir une session Arena."}}
   const ae=document.querySelector("#accueil-espaces");if(ae)ae.hidden=true; // premier écran : toujours seulement les trois liens
   window.__arenaConnecte=!!moi;const mb=document.querySelector("#menu-bouton");if(mb&&!window.__arenaParticipant)mb.hidden=!moi;
   const ba=document.querySelector("#bouton-admin");if(ba)ba.hidden=!admin;
@@ -2085,7 +2103,10 @@ async function rafraichir(){
     try{const s=await (await fetch("/api/compte/mes-sessions")).json();
       const ul=document.querySelector("#compte-sessions");ul.replaceChildren();
       (s.sessions||[]).forEach(x=>{const li=document.createElement("li");
-        li.textContent="Session "+x.code+" — "+x.jeu+" ("+x.niveau+"), "+x.participants+" participant(s), "+x.etat;
+        li.textContent="Session "+x.code+" — "+x.jeu+" ("+x.niveau+"), "+x.participants+" participant(s), "+x.etat+" ";
+        if(x.etat!=="terminee"&&window.ARENA_REPRENDRE_SESSION){
+          const b=document.createElement("button");b.className="sec";b.textContent="▶ Reprendre";
+          b.onclick=()=>window.ARENA_REPRENDRE_SESSION(x.code);li.append(b)}
         ul.append(li)});
       if(!(s.sessions||[]).length)ul.innerHTML="<li>Aucune session pour l’instant.</li>";
     }catch(e){}
@@ -2137,8 +2158,22 @@ document.querySelector("#form-profil").onsubmit=async e=>{e.preventDefault();
     nouveauMotDePasse:document.querySelector("#profil-nouveau").value});
   etat.textContent=ok?"Informations enregistrées.":(rep.erreur||"Refusé.");
   if(ok)rafraichir()};
-document.querySelector("#compte-deconnexion").onclick=async()=>{
-  await post("/api/compte/deconnexion",{});etat.textContent="Vous êtes déconnecté.";rafraichir()};
+document.querySelectorAll(".btn-deconnexion").forEach(b=>b.onclick=async()=>{
+  await post("/api/compte/deconnexion",{});
+  moi=null;window.__arenaConnecte=false;
+  const mn=document.querySelector("#menu-jeux");if(mn)mn.hidden=true;
+  window.ARENA_ESPACE("accueil");
+  try{history.replaceState(null,"","/")}catch(e){}
+  etat.textContent="Vous êtes déconnecté. Votre session Arena en cours reste vivante et reprenable après reconnexion.";
+  rafraichir()});
+// Fermeture complète de la page = connexion fermée (décision de Jean), mais
+// la session Arena reste vivante et reprenable. pagehide part aussi au
+// rechargement : le serveur laisse un délai de grâce, et le battement
+// ci-dessous (ou le rechargement) annule la fermeture si une page du
+// compte est encore vivante (autre onglet inclus).
+addEventListener("pagehide",()=>{if(moi&&navigator.sendBeacon)
+  navigator.sendBeacon("/api/compte/fermeture-page")});
+setInterval(()=>{if(moi)fetch("/api/compte/moi").catch(()=>{})},4000);
 rafraichir();
 })();
 </script>

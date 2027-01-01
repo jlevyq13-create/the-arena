@@ -136,18 +136,42 @@ function utilisateurPublic(u) {
   return u ? { id: u.id, nom: u.nom, courriel: u.courriel, pseudo: u.pseudo,
     role: u.role, courrielVerifie: !!u.courrielVerifie, creeLe: u.creeLe } : null;
 }
+// Connexion au compte : cookie de SESSION du navigateur (aucun Max-Age ni
+// Expires), donc fermer complètement le navigateur ferme la connexion.
+// Un simple rechargement garde le cookie et reste connecté. L'expiration
+// serveur (12 h) n'est qu'un filet de sécurité pour une page restée ouverte.
+// En plus, la page signale sa fermeture (pagehide) : si aucune page du même
+// compte ne réapparaît dans le délai de grâce (rechargement, autre onglet),
+// la session de connexion est invalidée côté serveur. Cela couvre les
+// navigateurs de téléphone qui restaurent les cookies de session. La
+// session Arena en cours, elle, n'est jamais touchée (décision de Jean :
+// elle reste vivante et reprenable après reconnexion).
+const fermeturesEnAttente = new Map(); // jeton -> minuteur
+function jetonConnexion(req) {
+  const m = String(req.headers.cookie || "").match(/(?:^|;\s*)arena_session=([0-9a-f]{64})/);
+  return m ? m[1] : null;
+}
+function annulerFermeture(jeton) {
+  const t = jeton && fermeturesEnAttente.get(jeton);
+  if (t) { clearTimeout(t); fermeturesEnAttente.delete(jeton); }
+}
+function cookieSession(res, jeton) {
+  res.setHeader("Set-Cookie", "arena_session=" + jeton +
+    "; HttpOnly; SameSite=Lax; Path=/");
+}
 function creerSession(res, u) {
   const jeton = crypto.randomBytes(32).toString("hex");
-  comptes.sessions[jeton] = { utilisateur: u.id, expire: Date.now() + 30 * 24 * 3600 * 1000 };
+  comptes.sessions[jeton] = { utilisateur: u.id, expire: Date.now() + 12 * 3600 * 1000 };
   sauvegarderComptes();
-  res.setHeader("Set-Cookie", "arena_session=" + jeton +
-    "; HttpOnly; SameSite=Lax; Path=/; Max-Age=" + (30 * 24 * 3600));
+  cookieSession(res, jeton);
 }
 function utilisateurConnecte(req) {
-  const m = String(req.headers.cookie || "").match(/(?:^|;\s*)arena_session=([0-9a-f]{64})/);
-  if (!m) return null;
-  const sess = comptes.sessions[m[1]];
+  const jeton = jetonConnexion(req);
+  if (!jeton) return null;
+  const sess = comptes.sessions[jeton];
   if (!sess || sess.expire < Date.now()) return null;
+  // Une page du compte est bien vivante : annule une fermeture en attente.
+  annulerFermeture(jeton);
   return comptes.utilisateurs.find(u => u.id === sess.utilisateur) || null;
 }
 function nouveauCompte(b, role) {
@@ -522,13 +546,33 @@ async function api(req, res, url) {
     return json(res, 200, { utilisateur: utilisateurPublic(u) });
   }
   if (url === "/api/compte/deconnexion" && req.method === "POST") {
-    const m = String(req.headers.cookie || "").match(/(?:^|;\s*)arena_session=([0-9a-f]{64})/);
-    if (m) { delete comptes.sessions[m[1]]; sauvegarderComptes(); }
+    const jeton = jetonConnexion(req);
+    annulerFermeture(jeton);
+    if (jeton && comptes.sessions[jeton]) { delete comptes.sessions[jeton]; sauvegarderComptes(); }
     res.setHeader("Set-Cookie", "arena_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0");
+    return json(res, 200, { ok: true });
+  }
+  if (url === "/api/compte/fermeture-page" && req.method === "POST") {
+    // Signal pagehide : la page se ferme ou se recharge. On attend un court
+    // délai de grâce ; si une page du compte réapparaît (rechargement ou
+    // autre onglet, via /api/compte/moi), la fermeture est annulée. Sinon,
+    // la connexion est invalidée côté serveur. Session Arena intacte.
+    const jeton = jetonConnexion(req);
+    if (jeton && comptes.sessions[jeton] && !fermeturesEnAttente.has(jeton)) {
+      const t = setTimeout(() => {
+        fermeturesEnAttente.delete(jeton);
+        if (comptes.sessions[jeton]) { delete comptes.sessions[jeton]; sauvegarderComptes(); }
+      }, 12000);
+      if (t.unref) t.unref();
+      fermeturesEnAttente.set(jeton, t);
+    }
     return json(res, 200, { ok: true });
   }
   if (url === "/api/compte/moi" && req.method === "GET") {
     const u = utilisateurConnecte(req);
+    // Convertit aussi un ancien cookie persistant (30 jours) en cookie de
+    // session du navigateur, pour les connexions d'avant ce correctif.
+    if (u) cookieSession(res, jetonConnexion(req));
     return json(res, 200, { utilisateur: utilisateurPublic(u),
       proprietaireExiste: comptes.utilisateurs.some(x => x.role === "administrateur") });
   }
