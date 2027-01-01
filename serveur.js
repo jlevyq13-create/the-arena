@@ -823,7 +823,7 @@ async function api(req, res, url) {
 
   if (url === "/api/parties" && req.method === "POST") {
     const proprietaire = utilisateurConnecte(req);
-    if (!proprietaire) return json(res, 401, { erreur: "Connectez-vous à votre compte pour ouvrir une session Arena." });
+    if (!proprietaire) return json(res, 401, { erreur: "Connectez-vous à votre compte d’animateur pour créer un code et commencer la partie." });
     const b = await corps(req);
     let code; do { code = String(100000 + crypto.randomInt(900000)); } while (parties[code]);
     const jeuDemande = String(b.jeu || "Mon Correspondant").slice(0, 60);

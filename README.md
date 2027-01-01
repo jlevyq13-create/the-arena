@@ -96,7 +96,11 @@ dans les réglages de l'hébergeur, jamais dans le code ni dans GitHub.
 `fichier-local`). Sans `DATABASE_URL`, ou si la base est injoignable au
 démarrage, le serveur continue en mode fichier local sans écraser la base.
 
-Inscription des participants : à l'ouverture d'une session, l'écran
+Parcours animateur (libellés différenciés, décision de Jean) :
+« Entrer comme animateur » = se connecter avec nom d'utilisateur et
+mot de passe ; ensuite, « Créer un code pour commencer la partie » =
+générer le code et le QR pour les participants. Inscription des
+participants : à la création du code, l'écran
 animateur est simple (invitation, code, QR, bouton « Mettre fin à
 l'inscription ») et la télévision montre aussi le code et le QR. Dès que
 l'animateur met fin à l'inscription, code et QR disparaissent des deux
