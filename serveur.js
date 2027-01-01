@@ -220,7 +220,7 @@ function amorcerProprietaire() {
 function vuePublique(p) {
   const v = {
     code: p.code, jeu: p.jeu, niveau: p.niveau, manches: p.manches,
-    etat: p.etat, manche: p.manche, creeeLe: p.creeeLe,
+    etat: p.etat, manche: p.manche, creeeLe: p.creeeLe, serveurMaintenant: Date.now(),
     // Inscription des participants : ouverte à l'ouverture de la session,
     // fermée par l'animateur (« Mettre fin à l'inscription ») ou dès qu'une
     // manche est lancée. Les écrans animateur/TV n'affichent le code et le
@@ -237,7 +237,7 @@ function vuePublique(p) {
     v.mancheEnCours = {
       type: mc.type, question: mc.question, options: mc.options || null,
       cible: mc.cible != null ? mc.cible : null, vitesse: mc.vitesse || null,
-      duree: mc.duree, debut: mc.debut, close: !!mc.close,
+      duree: mc.duree, debut: mc.debut, departA: mc.departA || null, close: !!mc.close,
       reponsesRecues: Object.keys((mc.type === "espion" || mc.type === "correspondant") ? mc.saisies : mc.reponses).length,
       ontRepondu: Object.keys((mc.type === "espion" || mc.type === "correspondant") ? mc.saisies : mc.reponses),
     };
@@ -362,7 +362,7 @@ function genererLynx(p) {
   const niv = { "Facile": 0, "Intermédiaire": 1, "Expert": 2 }[p.niveau] || 0;
   const N = LYNX_NIV[niv];
   const epreuve = (p.manche) % 3; // 0 Différences, 1 Mémoire, 2 Intrus (rotation)
-  const base = { type: "lynx", epreuve, duree: 60, debut: Date.now(), reponses: {}, close: false, ordre: [] };
+  const base = { type: "lynx", epreuve, duree: epreuve === 1 ? 120 : 180, debut: Date.now(), reponses: {}, close: false, ordre: [] };
   if (epreuve === 0) {
     const g = Array.from({ length: N.c * N.l }, () => LYNX_F[crypto.randomInt(LYNX_F.length)]);
     const h = [...g];
@@ -487,9 +487,20 @@ function cloreManche(p) {
   if (mc.type === "lynx" && mc.phase === "voir") { mc.phase = "jeu"; mc.debut = Date.now(); return; }
   mc.close = true;
   for (const [id, r] of Object.entries(mc.reponses)) {
+    if (r.credite) continue; // déjà crédité à la validation (L’Œil de Lynx)
     const part = p.participants.find(x => x.id === id);
     if (part) part.points += r.gains;
   }
+}
+// Clôture automatique L’Œil de Lynx à la fin du temps : la manche se
+// révèle toute seule, jamais un écran figé sans points ni résultat.
+function programmerClotureLynx(p, mc) {
+  const delai = mc.debut + mc.duree * 1000 + 2000 - Date.now();
+  setTimeout(() => {
+    if (p.mancheEnCours === mc && !mc.close && mc.phase === "jeu") {
+      cloreManche(p); sauvegarder(); diffuser(p.code);
+    }
+  }, Math.max(0, delai));
 }
 function diffuser(code) {
   const p = parties[code]; if (!p) return;
@@ -878,16 +889,26 @@ async function api(req, res, url) {
         debut: Date.now(), reponses: {}, close: false,
       };
     } else return json(res, 400, { erreur: "Manche invalide" });
+    // Compte à rebours synchronisé (demande de Jean) : la manche part
+    // 3 secondes après le lancement, à la même heure du serveur pour la
+    // télévision et tous les téléphones. Le début officiel (scores,
+    // minuteurs) est ce départ ; aucune réponse avant le GO.
+    p.mancheEnCours.departA = Date.now() + 3000;
+    p.mancheEnCours.debut = p.mancheEnCours.departA;
     // Épreuve Mémoire : l'image s'arrête automatiquement après le temps
-    // de mémorisation du niveau (Facile 15 s, Intermédiaire 12 s, Expert 10 s).
+    // de mémorisation du niveau (Facile 15 s, Intermédiaire 12 s, Expert 10 s),
+    // compté à partir du GO.
     if (p.mancheEnCours.type === "lynx" && p.mancheEnCours.phase === "voir") {
       const mc = p.mancheEnCours;
       setTimeout(() => {
         if (p.mancheEnCours === mc && mc.phase === "voir" && !mc.close) {
           mc.phase = "jeu"; mc.debut = Date.now();
+          programmerClotureLynx(p, mc);
           sauvegarder(); diffuser(p.code);
         }
-      }, mc.vue * 1000);
+      }, mc.vue * 1000 + Math.max(0, mc.departA - Date.now()));
+    } else if (p.mancheEnCours.type === "lynx") {
+      programmerClotureLynx(p, p.mancheEnCours);
     }
     p.manche = Math.min(p.manches, p.manche + 1) || 1;
     if (p.manche === 0) p.manche = 1;
@@ -901,6 +922,8 @@ async function api(req, res, url) {
     const b = await corps(req);
     const mc = p.mancheEnCours;
     if (!mc || mc.close) return json(res, 409, { erreur: "Aucune manche en cours." });
+    if (mc.departA && Date.now() < mc.departA)
+      return json(res, 409, { erreur: "Attendez la fin du compte à rebours (3-2-1-GO) !" });
     const part = p.participants.find(x => x.id === b.participant);
     if (!part) return json(res, 404, { erreur: "Participant introuvable." });
     if (mc.type === "correspondant") {
@@ -971,7 +994,7 @@ async function api(req, res, url) {
     }
     if (mc.reponses[part.id]) return json(res, 409, { erreur: "Réponse déjà envoyée." });
     const ecoule = (Date.now() - mc.debut) / 1000;
-    if (ecoule > mc.duree + 2) return json(res, 409, { erreur: "Temps écoulé." });
+    if (ecoule > mc.duree + 2) return json(res, 409, { erreur: "Temps écoulé (" + mc.duree + " secondes) : la manche se clôt et les résultats s’affichent." });
     let gains = 0;
     if (mc.type === "boules") {
       const e = mc.etats[part.id], dispo = mc.dispositions[part.id];
@@ -1050,7 +1073,8 @@ async function api(req, res, url) {
         const rang = mc.ordre.filter(id => mc.reponses[id] && mc.reponses[id].complet).length;
         gains = ok * 20 + (ok === mc.sol.length ? Math.max(0, 20 - 2 * rang) : 0);
       } else gains = ok === mc.sol.length && choix.length === mc.sol.length ? 100 : 0;
-      mc.reponses[part.id] = { valeur: b.valeur, gains, complet: ok === mc.sol.length };
+      mc.reponses[part.id] = { valeur: b.valeur, gains, complet: ok === mc.sol.length, credite: true };
+      part.points += gains; // points visibles tout de suite au classement
       if (p.participants.length && Object.keys(mc.reponses).length >= p.participants.length) cloreManche(p);
       sauvegarder(); diffuser(p.code);
       // Retour immédiat au participant seulement : ses bonnes réponses (jaunes)

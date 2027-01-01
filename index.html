@@ -1449,6 +1449,14 @@ if(btnReprendre)btnReprendre.onclick=()=>window.ARENA_ANIM_SESSION();
 .forEach(([sel,action])=>{const b=document.querySelector(sel);if(b)b.onclick=()=>{if(codeAnim)
   fetch("/api/parties/"+codeAnim+"/controle",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action})})}});
 
+// Compte à rebours de départ 3-2-1-GO, réglé sur l’heure du serveur :
+// le même sur la télévision, chez l’animateur et sur chaque téléphone.
+setInterval(()=>{document.querySelectorAll(".depart-compte").forEach(el=>{
+  const resteMs=(+el.dataset.depart||0)-Date.now();
+  const chiffre=el.querySelector(".depart-chiffre");
+  if(resteMs>0){if(chiffre)chiffre.textContent=Math.ceil(resteMs/1000)}
+  else if(resteMs>-700){if(chiffre)chiffre.textContent="GO !"}
+  else el.remove()})},100);
 setInterval(()=>{document.querySelectorAll(".compte-rebours").forEach(el=>{
   const reste=Math.max(0,Math.ceil(((+el.dataset.fin||0)-Date.now())/1000));
   el.textContent="⏱ "+reste+" s"})},200);
@@ -1462,6 +1470,20 @@ function zoneManche(sel,p,mode){
   if(mode==="participant"&&mancheVue===cle)return;
   if(mode==="participant")mancheVue=cle;
   z.innerHTML="";
+  if(mc.departA&&!mc.close){
+    const decalage=(p.serveurMaintenant||Date.now())-Date.now();
+    const departLocal=mc.departA-decalage;
+    if(departLocal>Date.now()){
+      const voile=document.createElement("div");voile.className="depart-compte";
+      voile.dataset.depart=departLocal;
+      voile.style.cssText="position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(ellipse at top,#3b3690,#10163d 75%);color:#eef0ff;text-align:center";
+      voile.innerHTML='<div style="font-size:1.4rem;font-weight:700;color:#f4c65d">🏟️ THE ARENA</div>'
+        +'<div>'+String(p.jeu||"").replace(/[<>&]/g,"")+' — Manche '+Math.max(1,p.manche)+'</div>'
+        +'<div class="depart-chiffre" style="font-size:9rem;line-height:1;font-weight:900;color:#f4c65d">3</div>'
+        +'<div style="color:#a9b0da">Préparez-vous…</div>';
+      z.append(voile);
+    }
+  }
   const q=document.createElement("p");q.className="q";q.textContent=mc.question;z.append(q);
   const info=document.createElement("p");
   info.textContent=mc.close?"Manche terminée":mc.reponsesRecues+"/"+p.participants.length+" réponse(s) reçue(s)";
@@ -1492,7 +1514,7 @@ function zoneManche(sel,p,mode){
     if(mode==="participant"&&!mc.close&&!deja){
       let pos=0,arretee=false;
       const bouge=()=>{if(arretee)return;
-        pos=Math.min(100,(Date.now()-mc.debut)/1000*mc.vitesse);
+        pos=Math.max(0,Math.min(100,(Date.now()-mc.debut)/1000*mc.vitesse));
         voiture.style.left=pos+"%";
         if(pos<100)requestAnimationFrame(bouge)};
       requestAnimationFrame(bouge);
@@ -1568,8 +1590,17 @@ function appliquerResultatLynx(z,info){
         else b.disabled=true;
         grille.append(b)});
       z.append(grille)});
+    if(!mc.close&&mc.phase==="jeu"){
+      // Temps restant VISIBLE (avant : 60 s invisibles, puis refus silencieux).
+      const decalage=(p.serveurMaintenant||Date.now())-Date.now();
+      const cd=document.createElement("p");cd.className="compte-rebours";
+      cd.dataset.fin=(mc.debut+mc.duree*1000-decalage);
+      cd.style.cssText="font-size:1.6rem;font-weight:800;text-align:center;color:#f4c65d";
+      z.append(cd);
+    }
     if(!mc.close&&mc.phase==="voir"){
-      const cd=document.createElement("p");cd.className="compte-rebours";cd.dataset.fin=mc.finVoir||"";
+      const decalage=(p.serveurMaintenant||Date.now())-Date.now();
+      const cd=document.createElement("p");cd.className="compte-rebours";cd.dataset.fin=(mc.finVoir?mc.finVoir-decalage:"");
       cd.style.cssText="font-size:2rem;font-weight:800;text-align:center";
       z.append(cd);
       info.textContent="Mémorisez l’image… elle disparaît automatiquement dans "+(mc.vueSecondes||"")+" secondes.";
@@ -1577,9 +1608,14 @@ function appliquerResultatLynx(z,info){
     if(mode==="participant"&&!mc.close&&!deja&&mc.phase==="jeu"&&mc.epreuve!==1){
       const b=document.createElement("button");b.textContent="Valider";
       b.onclick=async()=>{if(!choisis.size){info.textContent="Touchez d’abord votre réponse.";return}
-        const r=await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({participant:moiParticipant,valeur:[...choisis].join(",")})});
-        const rep=await r.json().catch(()=>({}));
-        b.disabled=true;
+        b.disabled=true;info.textContent="Validation en cours…";
+        let r,rep;
+        try{r=await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({participant:moiParticipant,valeur:[...choisis].join(",")})});
+          rep=await r.json().catch(()=>({}))}catch(e){rep={}}
+        if(!r||!r.ok){ // jamais « rien ne se fait » : message clair, on peut réessayer
+          b.disabled=false;
+          info.textContent="⚠️ "+((rep&&rep.erreur)||"Réponse non reçue par le serveur. Vérifiez la connexion, puis touchez Valider à nouveau.");
+          return}
         // Bonnes réponses en jaune, mauvaises reviennent à la couleur du début, points affichés.
         window.__resultatLynx={bons:(rep.bons||[]).map(String),choisis:[...choisis].map(String),
           nbBons:rep.nbBons,total:rep.total,points:rep.points,manche:p.manche};
@@ -1592,8 +1628,17 @@ function appliquerResultatLynx(z,info){
       mc.options.forEach(o=>{const b=document.createElement("button");b.textContent=o;
         if(mc.close&&mc.sol&&mc.sol[0]===o)b.style.outline="4px solid #2ecc71";
         if(mode==="participant"&&!mc.close&&!deja)b.onclick=async()=>{
-          await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({participant:moiParticipant,valeur:o})});
-          z.querySelectorAll("button").forEach(x=>x.disabled=true);info.textContent="Réponse envoyée !"};
+          z.querySelectorAll("button").forEach(x=>x.disabled=true);info.textContent="Validation en cours…";
+          let r,rep;
+          try{r=await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({participant:moiParticipant,valeur:o})});
+            rep=await r.json().catch(()=>({}))}catch(e){rep={}}
+          if(!r||!r.ok){z.querySelectorAll("button").forEach(x=>x.disabled=false);
+            info.textContent="⚠️ "+((rep&&rep.erreur)||"Réponse non reçue par le serveur. Vérifiez la connexion, puis réessayez.");return}
+          window.__resultatLynx={bons:(rep.bons||[]).map(String),choisis:[String(o)],
+            nbBons:rep.nbBons,total:rep.total,points:rep.points,manche:p.manche};
+          info.textContent=rep.points>0
+            ?"✅ Bonne réponse — vous gagnez "+rep.points+" points !"
+            :"❌ Ce n’était pas la bonne réponse — 0 point. La solution s’affichera à la fin de la manche."};
         else b.disabled=true;
         z.append(b)});
     }
