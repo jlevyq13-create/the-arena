@@ -98,7 +98,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <button class="sec" id="admin-test">Mode test et simulateur de participants</button>
 <h3>Tableau de bord</h3><div id="admin-stats" class="g"></div>
 <details style="margin:10px 0"><summary style="cursor:pointer;color:#f4c65d;font-weight:700">👥 Comptes et plans (gratuit / premium)</summary>
-<p>Le jeu est <b>gratuit jusqu’à 10 participants</b> par session ; au-delà, l’animateur doit passer au <b>plan premium</b> (prix et paiement en ligne à venir). En attendant, vous pouvez basculer un compte en premium ou le remettre gratuit à la main ici. Votre compte propriétaire est illimité.</p>
+<p>Le jeu est <b>gratuit jusqu’à 10 participants</b> par session ; au-delà, l’animateur doit passer au <b>plan premium : 5 $/mois ou 45 $/an</b> (paiement en ligne à venir). En attendant, vous pouvez accorder le premium à la main ici, pour 1 mois ou 1 an, ou remettre un compte gratuit. Votre compte propriétaire est illimité.</p>
 <div id="admin-comptes"><p>Chargement des comptes…</p></div>
 <h4>Limites du plan gratuit</h4>
 <label for="admin-limite-participants">Participants maximum par session (gratuit)</label>
@@ -106,6 +106,12 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <label for="admin-limite-sessions">Sessions actives en même temps (gratuit)</label>
 <input id="admin-limite-sessions" type="number" min="1" max="100" value="1">
 <button id="admin-limites-enregistrer">Enregistrer les limites</button>
+<h4>Prix du plan premium</h4>
+<label for="admin-prix-mensuel">Prix par mois ($)</label>
+<input id="admin-prix-mensuel" type="number" min="0" step="0.01" value="5">
+<label for="admin-prix-annuel">Prix pour l’année complète ($, avec réduction)</label>
+<input id="admin-prix-annuel" type="number" min="0" step="0.01" value="45">
+<button id="admin-prix-enregistrer">Enregistrer les prix</button>
 <p id="admin-plan-etat" role="status"></p></details>
 <details style="margin:10px 0"><summary style="cursor:pointer;color:#f4c65d;font-weight:700">🎮 Activation des jeux</summary><p>Un jeu désactivé disparaît des choix offerts aux participants. Le changement s’applique au rechargement de l’accueil.</p>
 <div id="admin-jeux"></div></details>
@@ -171,7 +177,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <p><b>2. Votre compte.</b> Vous êtes responsable de l’exactitude de vos informations et de la confidentialité de votre mot de passe. Ne partagez pas votre compte. Un compte par personne.</p>
 <p><b>3. Utilisation respectueuse.</b> Il est interdit d’utiliser THE ARENA pour harceler, insulter ou nuire à d’autres participants, de tenter d’accéder aux espaces ou aux comptes des autres, de contourner les protections de la plateforme ou de perturber les parties.</p>
 <p><b>4. Vos limites.</b> Un utilisateur ne peut pas modifier les jeux, les questions, les règles ni les paramètres généraux de la plateforme. L’espace administrateur est réservé au propriétaire de THE ARENA.</p>
-<p><b>4 bis. Plans gratuit et premium.</b> Le plan gratuit permet de jouer avec 10 participants maximum par session et une session à la fois ; pour accueillir plus de monde, l’animateur doit passer au plan premium, dont le prix sera annoncé par le propriétaire.</p>
+<p><b>4 bis. Plans gratuit et premium.</b> Le plan gratuit permet de jouer avec 10 participants maximum par session et une session à la fois ; pour accueillir plus de monde, l’animateur doit passer au plan premium (5 $ par mois ou 45 $ pour l’année complète, participants et sessions illimités).</p>
 <p><b>5. Vos données.</b> Nous conservons les informations de votre compte (nom, courriel, nom d’utilisateur) et vos sessions pour faire fonctionner le service. Votre mot de passe est conservé sous forme chiffrée, jamais en clair. Vos informations ne sont pas vendues.</p>
 <p><b>6. Disponibilité.</b> Le service est fourni tel quel; des interruptions peuvent survenir (maintenance, mise à jour). Le propriétaire peut suspendre ou fermer un compte qui ne respecte pas ces conditions.</p>
 <p><b>7. Évolution.</b> Ces conditions peuvent être mises à jour; la version affichée ici est celle en vigueur.</p>
@@ -1315,23 +1321,37 @@ const mt=document.querySelector("#modetest");
       document.querySelector("#admin-limite-participants").value=rep.limites.participantsGratuit;
       document.querySelector("#admin-limite-sessions").value=rep.limites.sessionsActivesGratuit;
     }
+    if(rep.prix){
+      document.querySelector("#admin-prix-mensuel").value=rep.prix.mensuel;
+      document.querySelector("#admin-prix-annuel").value=rep.prix.annuel;
+    }
     rep.comptes.forEach(c=>{
       const d=document.createElement("div");
       d.style.cssText="border:1px solid #2b3370;border-radius:10px;padding:10px;margin:8px 0;text-align:left";
       const p=document.createElement("p");p.style.margin="4px 0";
       p.textContent=c.nom+" ("+c.pseudo+" · "+c.courriel+") — "+
         (c.plan==="proprietaire"?"👑 propriétaire, illimité":
-         c.plan==="premium"?"⭐ plan premium":"plan gratuit");
+         c.plan==="premium"?"⭐ plan premium"+(c.premiumJusquau?
+           " jusqu’au "+new Date(c.premiumJusquau).toLocaleDateString("fr-CA"):" (sans expiration)")
+         :"plan gratuit");
       d.append(p);
       if(c.plan!=="proprietaire"){
-        const b=document.createElement("button");b.className="sec";
-        b.textContent=c.plan==="premium"?"Remettre au plan gratuit":"⭐ Passer en premium";
-        b.onclick=async()=>{b.disabled=true;
-          const {ok,rep:r2}=await post("/api/admin/plan",
-            {id:c.id,plan:c.plan==="premium"?"gratuit":"premium"});
-          etat.textContent=ok?r2.message:(r2.erreur||"Refusé.");
-          charger()};
-        d.append(b);
+        const prix=rep.prix||{mensuel:5,annuel:45};
+        const bascule=async(corps)=>{const {ok,rep:r2}=await post("/api/admin/plan",corps);
+          etat.textContent=ok?r2.message:(r2.erreur||"Refusé.");charger()};
+        const bMois=document.createElement("button");bMois.className="sec";
+        bMois.textContent="⭐ Premium 1 mois ("+prix.mensuel+" $)";
+        bMois.onclick=()=>bascule({id:c.id,plan:"premium",duree:"mois"});
+        const bAn=document.createElement("button");bAn.className="sec";
+        bAn.textContent="⭐ Premium 1 an ("+prix.annuel+" $)";
+        bAn.onclick=()=>bascule({id:c.id,plan:"premium",duree:"annee"});
+        d.append(bMois,bAn);
+        if(c.plan==="premium"){
+          const b=document.createElement("button");b.className="sec";
+          b.textContent="Remettre au plan gratuit";
+          b.onclick=()=>bascule({id:c.id,plan:"gratuit"});
+          d.append(b);
+        }
       }
       zone.append(d);
     });
@@ -1341,6 +1361,14 @@ const mt=document.querySelector("#modetest");
     const {ok,rep}=await post("/api/admin/limites",{
       participantsGratuit:document.querySelector("#admin-limite-participants").value,
       sessionsActivesGratuit:document.querySelector("#admin-limite-sessions").value});
+    etat.textContent=ok?rep.message:(rep.erreur||"Refusé.");
+    if(ok)charger();
+  };
+  const btnPrix=document.querySelector("#admin-prix-enregistrer");
+  if(btnPrix)btnPrix.onclick=async()=>{
+    const {ok,rep}=await post("/api/admin/prix",{
+      mensuel:document.querySelector("#admin-prix-mensuel").value,
+      annuel:document.querySelector("#admin-prix-annuel").value});
     etat.textContent=ok?rep.message:(rep.erreur||"Refusé.");
     if(ok)charger();
   };
@@ -2610,12 +2638,17 @@ function afficherPlan(){
       z.append(p);return;
     }
     if(moi.plan==="premium"){
-      p.textContent="⭐ Plan premium : participants illimités, sessions illimitées. Merci de soutenir THE ARENA !";
+      p.textContent="⭐ Plan premium : participants illimités, sessions illimitées"+
+        (moi.premiumJusquau?" — premium jusqu’au "+
+          new Date(moi.premiumJusquau).toLocaleDateString("fr-CA"):"")+
+        ". Merci de soutenir THE ARENA !";
       z.append(p);return;
     }
     const lim=moi.limites||{participantsGratuit:10,sessionsActivesGratuit:1};
+    const prix=moi.prixPremium||{mensuel:5,annuel:45};
     p.innerHTML="<b>Plan gratuit</b> : "+lim.participantsGratuit+" participants maximum par session, "+
-      lim.sessionsActivesGratuit+" session active à la fois. Pour accueillir plus de monde, passez au plan premium.";
+      lim.sessionsActivesGratuit+" session active à la fois.<br>"+
+      "<b>⭐ Premium : "+prix.mensuel+" $/mois ou "+prix.annuel+" $/an</b> — participants et sessions illimités.";
     const b=document.createElement("button");b.className="sec";b.textContent="⭐ Passer au premium";
     const msg=document.createElement("p");msg.style.margin="6px 0";msg.setAttribute("role","status");
     b.onclick=()=>{msg.textContent="Le paiement en ligne arrive bientôt. En attendant, contactez le propriétaire de THE ARENA pour passer au plan premium."};

@@ -77,7 +77,7 @@ async function chargerEtatDurable() {
       comptes = lignes.comptes;
       if (!Array.isArray(comptes.utilisateurs)) comptes.utilisateurs = [];
       if (!comptes.sessions) comptes.sessions = {};
-      normaliserLimites();
+      normaliserLimites(); normaliserPrix();
     }
     stockageDurable = true;
     // Amorçage : si la base est neuve, y déposer l'état actuel (fichiers).
@@ -139,11 +139,32 @@ function normaliserLimites() {
   };
 }
 normaliserLimites();
+// Prix premium décidés par Jean (2027-01-01, exemple-modèle) : 5 $ par
+// mois, 45 $ pour l'année complète (réduction annuelle). Modifiables
+// par le propriétaire dans l'espace administrateur, sans toucher au code.
+const PRIX_DEFAUT = { mensuel: 5, annuel: 45 };
+function normaliserPrix() {
+  const p = (comptes.prix && typeof comptes.prix === "object") ? comptes.prix : {};
+  const borner = (v, defaut) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? Math.min(10000, Math.round(n * 100) / 100) : defaut;
+  };
+  comptes.prix = { mensuel: borner(p.mensuel, PRIX_DEFAUT.mensuel),
+    annuel: borner(p.annuel, PRIX_DEFAUT.annuel) };
+}
+normaliserPrix();
+function prixPremium() { normaliserPrix(); return { ...comptes.prix }; }
 function limitesPlan() { normaliserLimites(); return { ...comptes.limites }; }
+// Premium avec date d'expiration : l'admin peut accorder 1 mois ou
+// 1 an à la main en attendant le vrai paiement. Expiré = retour gratuit.
+function premiumActif(u) {
+  return !!u && u.plan === "premium" &&
+    (!u.premiumJusquau || new Date(u.premiumJusquau).getTime() > Date.now());
+}
 function planCompte(u) {
   if (!u) return "gratuit";
   if (u.role === "administrateur") return "proprietaire";
-  return u.plan === "premium" ? "premium" : "gratuit";
+  return premiumActif(u) ? "premium" : "gratuit";
 }
 function estIllimite(u) { return planCompte(u) !== "gratuit"; }
 // Limite de participants d'une session, selon le plan de son animateur.
@@ -177,6 +198,8 @@ function motDePasseValide(mdp) {
 function utilisateurPublic(u) {
   return u ? { id: u.id, nom: u.nom, courriel: u.courriel, pseudo: u.pseudo,
     role: u.role, plan: planCompte(u),
+    premiumJusquau: premiumActif(u) ? (u.premiumJusquau || null) : null,
+    prixPremium: prixPremium(),
     limites: estIllimite(u) ? null : limitesPlan(),
     courrielVerifie: !!u.courrielVerifie, creeLe: u.creeLe } : null;
 }
@@ -238,6 +261,7 @@ function nouveauCompte(b, role) {
   // premium seulement si l'administrateur le bascule (ou propriétaire).
   const u = { id: crypto.randomUUID(), nom, courriel, pseudo, role,
     plan: role === "administrateur" ? "premium" : "gratuit",
+    premiumJusquau: null,
     sel, empreinte: empreinte(b.motDePasse, sel),
     courrielVerifie: false, jetonVerification: crypto.randomBytes(24).toString("hex"),
     jetonReinitialisation: null, creeLe: new Date().toISOString() };
@@ -871,7 +895,7 @@ async function api(req, res, url) {
     if (!u || u.role !== "administrateur")
       return json(res, 403, { erreur: "Accès refusé : espace réservé au propriétaire de THE ARENA." });
     return json(res, 200, { comptes: comptes.utilisateurs.map(utilisateurPublic),
-      limites: limitesPlan() });
+      limites: limitesPlan(), prix: prixPremium() });
   }
   if (url === "/api/admin/plan" && req.method === "POST") {
     // Bascule gratuit/premium à la main par le propriétaire, en attendant
@@ -887,9 +911,21 @@ async function api(req, res, url) {
     if (!["gratuit", "premium"].includes(b.plan))
       return json(res, 400, { erreur: "Plan inconnu : choisissez « gratuit » ou « premium »." });
     cible.plan = b.plan;
+    if (b.plan === "gratuit") cible.premiumJusquau = null;
+    else if (b.duree === "mois" || b.duree === "annee") {
+      // Accordé à la main pour 1 mois ou 1 an ; prolonge depuis
+      // l'expiration en cours si le premium est encore actif.
+      const base = premiumActif(cible) && cible.premiumJusquau
+        ? new Date(cible.premiumJusquau) : new Date();
+      if (b.duree === "mois") base.setMonth(base.getMonth() + 1);
+      else base.setFullYear(base.getFullYear() + 1);
+      cible.premiumJusquau = base.toISOString();
+    } else cible.premiumJusquau = null; // premium sans expiration
     sauvegarderComptes();
     return json(res, 200, { compte: utilisateurPublic(cible),
-      message: cible.nom + " est maintenant au plan " + b.plan + "." });
+      message: cible.nom + " est maintenant au plan " + b.plan +
+        (cible.premiumJusquau ? " jusqu’au " +
+          new Date(cible.premiumJusquau).toLocaleDateString("fr-CA") + "." : ".") });
   }
   if (url === "/api/admin/limites" && req.method === "POST") {
     // Réglage des limites du plan gratuit sans toucher au code.
@@ -905,6 +941,20 @@ async function api(req, res, url) {
       message: "Limites du plan gratuit enregistrées : " +
         comptes.limites.participantsGratuit + " participants par session, " +
         comptes.limites.sessionsActivesGratuit + " session(s) active(s) à la fois." });
+  }
+  if (url === "/api/admin/prix" && req.method === "POST") {
+    // Prix premium modifiables par le propriétaire (5 $/mois, 45 $/an
+    // par défaut, modèle de Jean).
+    const u = utilisateurConnecte(req);
+    if (!u || u.role !== "administrateur")
+      return json(res, 403, { erreur: "Accès refusé : seul le propriétaire peut régler les prix premium." });
+    const b = await corps(req);
+    comptes.prix = { mensuel: b.mensuel, annuel: b.annuel };
+    normaliserPrix();
+    sauvegarderComptes();
+    return json(res, 200, { prix: prixPremium(),
+      message: "Prix premium enregistrés : " + comptes.prix.mensuel +
+        " $/mois ou " + comptes.prix.annuel + " $/an." });
   }
 
   if (url === "/api/parties" && req.method === "POST") {
