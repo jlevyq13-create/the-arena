@@ -225,7 +225,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <p id="anim-invitation" style="font-size:1.15rem;font-weight:600;color:#eef0ff"></p>
 <p id="anim-etat" role="status"></p>
 <h3>Participants</h3><ul id="anim-joueurs"></ul>
-<div id="anim-manche-zone"></div>
+<div id="anim-manche-zone"></div><div id="anim-maillon"></div>
 <button id="anim-lancer-manche">🎯 Lancer la manche</button>
 <button id="anim-clore" class="sec">Clore la manche et révéler</button>
 <button id="anim-terminer-partie" class="sec" hidden>🏁 Terminer la partie (arrêter les devinettes)</button>
@@ -248,7 +248,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <form id="form-tv"><label for="tv-code">Code de la session Arena</label><input id="tv-code" inputmode="numeric" placeholder="Ex. : 123456"><button>Afficher la session</button></form></div>
 <div id="tv-live" hidden><h3 id="tv-jeu"></h3><div class="code" id="tv-code-affiche"></div>
 <div id="tv-qr" style="text-align:center"></div><p id="tv-etat"></p>
-<div id="tv-manche"></div><h3>Classement</h3><ul id="tv-joueurs"></ul></div></div>
+<div id="tv-manche"></div><div id="tv-maillon"></div><h3>Classement</h3><ul id="tv-joueurs"></ul></div></div>
 <button class="sec" id="tv-retour" data-espace="accueil">Retour à l’accueil</button>
 </section>
 <section id="espace-participant" hidden>
@@ -1455,6 +1455,135 @@ function majVueAnim(){
 }
 window.ARENA_ANIM_ACCUEIL=()=>{animVue="accueil";majVueAnim();scrollTo(0,0)};
 window.ARENA_ANIM_SESSION=()=>{if(codeAnim){animVue="session";majVueAnim();scrollTo(0,0)}};
+// --- Maillon faible (demande de Jean) : après chaque partie, le moins de
+// points de la partie (à égalité, le plus de temps) passe devant pour une
+// danse, une chanson ou le défi du public. Égalité exacte : vote en public
+// sur les téléphones, l'animateur confirme le choix final.
+const fmtTemps=t=>{t=Math.round(t||0);return Math.floor(t/60)+" min "+String(t%60).padStart(2,"0")+" s"};
+function texteMaillon(p){
+  const m=p.maillon;if(!m)return null;
+  if(m.etat==="aucun")return {titre:"🔗 Maillon faible",lignes:[m.message]};
+  const designe=m.candidats.find(c=>c.id===m.designe);
+  const lignes=[];
+  if(m.candidats.length>1&&["candidats","vote","vote-clos"].includes(m.etat)){
+    lignes.push("Égalité exacte : "+m.candidats.map(c=>c.prenom).join(", ")+
+      " — "+m.candidats[0].points+" point(s) dans cette partie, "+fmtTemps(m.candidats[0].temps)+" de temps de jeu.");
+    lignes.push(m.etat==="vote"
+      ?"🛟 Votez pour sauver sur vos téléphones ! Les plus sauvés sont épargnés ; le moins sauvé devient le maillon faible."
+      :m.etat==="vote-clos"
+      ?"🛟 Vote terminé : égalité des moins sauvés — l’animateur tranche !"
+      :"L’animateur lance le vote en public : on vote pour sauver, et il en restera un !");
+  }else if(designe){
+    lignes.push("🔗 "+designe.prenom+", tu es le maillon faible de "+m.jeu+" ! ("+
+      designe.points+" point(s) dans cette partie, "+fmtTemps(designe.temps)+" de temps de jeu.)");
+    const sauves=m.candidats.filter(c=>c.id!==m.designe);
+    if(sauves.length&&(m.etat==="designe"||m.etat==="accompli"))
+      lignes.push("🛟 Sauvé(s) par le public : "+sauves.map(c=>c.prenom).join(", ")+" !");
+    if(m.etat==="designe")lignes.push("Passe devant : "+(m.gage?m.gage+" !":"danse, chanson, ou ce que l’animateur ou le public te demande !")+" 🎉");
+    if(m.etat==="accompli")lignes.push("✅ Défi accompli"+(m.gage?" ("+m.gage+")":"")+" — bravo "+designe.prenom+" ! 👏");
+    if(m.etat==="passe")lignes.push("L’animateur a passé le défi cette fois — partie suivante !");
+  }
+  return {titre:"🔗 Maillon faible — "+m.jeu,lignes};
+}
+function afficherMaillon(p,mode){
+  const sel=mode==="animateur"?"#anim-maillon":mode==="tv"?"#tv-maillon":"#carte-maillon";
+  const z=document.querySelector(sel);if(!z)return;
+  const ancienGage=z.querySelector("#maillon-gage-libre");
+  const valeurGage=ancienGage?ancienGage.value:"";
+  z.innerHTML="";
+  const m=p.maillon;
+  const montrer=m&&(p.partieTerminee||["vote","vote-clos","designe","accompli","passe"].includes(m.etat));
+  if(montrer){
+    const t=texteMaillon(p);
+    const boite=document.createElement("div");
+    boite.style.cssText="border:3px solid #f4c65d;border-radius:16px;padding:14px;margin:14px 0;text-align:center;background:rgba(244,198,93,.12)"+(mode==="tv"?";font-size:1.35rem;padding:24px":"");
+    const h=document.createElement("h3");h.textContent=t.titre;h.style.margin="4px 0";boite.append(h);
+    t.lignes.forEach(l=>{const par=document.createElement("p");par.textContent=l;
+      par.style.cssText="font-size:1.1rem;font-weight:600;margin:6px 0";boite.append(par)});
+    if(mode!=="participant"&&m.classement&&m.classement.length>1){
+      const det=document.createElement("p");det.style.cssText="color:#a9b0da;margin:6px 0;font-size:.95rem";
+      det.textContent="Dans cette partie : "+m.classement.map(c=>c.prenom+" "+c.points+" pts · "+fmtTemps(c.temps)).join(" | ");
+      boite.append(det);
+    }
+    if(mode==="tv"&&["vote","vote-clos","designe","accompli"].includes(m.etat)&&m.candidats.length>1){
+      const v=document.createElement("p");v.style.cssText="font-size:1.5rem;font-weight:800";
+      v.textContent="🛟 Sauvetages : "+m.candidats.map(c=>c.prenom+" : "+c.voix+
+        (m.designe&&c.id!==m.designe?" ✅ sauvé":"")).join(" · ");
+      boite.append(v);
+    }
+    if(mode==="animateur"&&m.etat!=="aucun"){
+      const boutons=document.createElement("div");
+      const btn=(texte,action,extra,sec)=>{const b=document.createElement("button");
+        b.textContent=texte;if(sec)b.className="sec";
+        b.onclick=()=>controleAnim(action,extra||{});boutons.append(b);return b};
+      if(m.etat==="candidats"&&m.candidats.length>1)
+        btn("🛟 Lancer le vote pour sauver","maillon-lancer-vote");
+      if(m.etat==="vote")
+        btn("🛟 Clore le vote (le moins sauvé reste)","maillon-clore-vote");
+      if(["candidats","vote","vote-clos"].includes(m.etat)){
+        const minVoix=Math.min(...m.candidats.map(c=>c.voix||0));
+        m.candidats.forEach(c=>{
+          if(m.etat==="vote-clos"&&(c.voix||0)!==minVoix)return;
+          btn("🔗 Désigner "+c.prenom+(["vote","vote-clos"].includes(m.etat)?" ("+c.voix+" sauvetage(s))":""),
+            "maillon-designer",{participant:c.id},true)});
+      }
+      if(m.etat==="designe"){
+        ["💃 Danse","🎤 Chanson","🎭 Défi du public"].forEach(g=>
+          btn(g,"maillon-gage",{gage:g},true));
+        const inp=document.createElement("input");inp.id="maillon-gage-libre";
+        inp.placeholder="Ou écrivez le défi de l’animateur…";inp.value=valeurGage;
+        inp.maxLength=120;boutons.append(inp);
+        const bg=document.createElement("button");bg.className="sec";bg.textContent="Afficher ce défi";
+        bg.onclick=()=>controleAnim("maillon-gage",{gage:inp.value});boutons.append(bg);
+        btn("✅ Défi accompli","maillon-accompli");
+      }
+      if(["candidats","vote","vote-clos","designe"].includes(m.etat))
+        btn("Passer le maillon faible","maillon-passer",{},true);
+      boite.append(boutons);
+    }
+    if(mode==="participant"&&m.etat==="vote"){
+      const cle=p.code+"-"+m.jeu+"-"+(p.lancements||0);
+      const dejaVote=(m.ontVote||[]).includes(moiParticipant);
+      const par=document.createElement("p");
+      par.textContent=dejaVote?"🛟 Vote de sauvetage reçu ! En attente du résultat sur l’écran…"
+        :"🛟 Votez pour sauver : qui voulez-vous épargner ?";
+      boite.append(par);
+      m.candidats.forEach(c=>{
+        const b=document.createElement("button");
+        b.textContent="🛟 Sauver "+c.prenom+" ("+c.voix+" sauvetage(s))";
+        if(c.id===moiParticipant){b.disabled=true;b.textContent+=" — c’est vous !"}
+        else b.onclick=async()=>{b.disabled=true;
+          const r=await fetch("/api/parties/"+codeParticipant+"/maillon-vote",
+            {method:"POST",headers:{"Content-Type":"application/json"},
+             body:JSON.stringify({participant:moiParticipant,candidat:c.id})});
+          const rep=await r.json().catch(()=>({}));
+          par.textContent=r.ok?"🛟 Vote de sauvetage reçu ! En attente du résultat sur l’écran…"
+            :"⚠️ "+(rep.erreur||"Vote non reçu, réessayez.")};
+        boite.append(b)});
+    }
+    if(mode==="participant"&&m.etat==="designe"&&m.designe===moiParticipant){
+      const par=document.createElement("p");
+      par.style.cssText="font-size:1.3rem;font-weight:800;color:#f4c65d";
+      par.textContent="🎉 C’est ton moment : passe devant !";
+      boite.append(par);
+    }
+    z.append(boite);
+  }
+  // Historique des maillons faibles de la soirée (animateur ; résumé TV
+  // en fin de session).
+  const hist=p.historiqueMaillons||[];
+  if(hist.length&&(mode==="animateur"||(mode==="tv"&&p.etat==="terminee"))){
+    const boite=document.createElement("div");
+    boite.style.cssText="border:2px solid #3fe0d0;border-radius:12px;padding:12px;margin:12px 0;text-align:left";
+    const h=document.createElement("h3");h.textContent="🔗 Maillons faibles de la soirée";boite.append(h);
+    hist.forEach(x=>{const par=document.createElement("p");par.style.margin="4px 0";
+      par.textContent=x.jeu+" : "+(x.designe?x.designe+" ("+x.points+" pts · "+fmtTemps(x.temps)+")"
+        +(x.gage?" — "+x.gage:"")+(x.accompli?" ✅ accompli":x.passe?" (passé)":"")
+        :"candidats "+x.candidats.map(c=>c.prenom).join(", ")+" (non désigné)");
+      boite.append(par)});
+    z.append(boite);
+  }
+}
 function afficherAnim(p){partieAnim=p;
   const inscription=!!p.inscriptionOuverte;
   window.__arenaInscriptionOuverte=inscription;
@@ -1494,7 +1623,7 @@ function afficherAnim(p){partieAnim=p;
       :ETATS[p.etat];
     document.querySelector("#anim-rouvrir-inscription").hidden=
       p.etat==="terminee"||mancheActive;
-    remplirJoueurs("#anim-joueurs",p,true);zoneManche("#anim-manche-zone",p,"animateur");
+    remplirJoueurs("#anim-joueurs",p,true);zoneManche("#anim-manche-zone",p,"animateur");afficherMaillon(p,"animateur");
   }
   if(p.etat==="terminee"){try{localStorage.removeItem("arena-session-animateur")}catch(e){}
     window.__arenaCode=null}
@@ -1537,14 +1666,16 @@ if(btnReprendre)btnReprendre.onclick=()=>window.ARENA_ANIM_SESSION();
     if(p.etat==="terminee"){try{localStorage.removeItem("arena-session-animateur")}catch(e){}return}
     attacherSessionAnim(p,"accueil");
   }catch(e){}})();
-async function controleAnim(action){
+async function controleAnim(action,extra){
   if(!codeAnim)return;
   if(action==="terminer-partie"&&!confirm("Terminer la partie de devinettes maintenant ?\n\nLa question en cours se clôt avec ses résultats, puis la page de résultats s’affiche. La session reste ouverte : vous pourrez commencer un autre jeu, les participants gardent leurs points."))
+    return;
+  if(action==="maillon-passer"&&!confirm("Passer le maillon faible de cette partie ?\n\nPersonne ne passera devant cette fois ; on continue avec le prochain jeu."))
     return;
   if(action==="terminer"&&!confirm("Terminer la session ?\n\nC’est la fin de la soirée : les participants et la télévision verront la session terminée, et elle ne pourra pas être reprise, même après déconnexion ou fermeture de la page.\n\nPour seulement changer de jeu, annulez et utilisez le menu ☰."))
     return;
   let r,rep;
-  try{r=await fetch("/api/parties/"+codeAnim+"/controle",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action})});
+  try{r=await fetch("/api/parties/"+codeAnim+"/controle",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...(extra||{})})});
     rep=await r.json().catch(()=>({}))}catch(e){rep={}}
   if(!r||!r.ok){const el=document.querySelector("#anim-etat");
     if(el)el.textContent="⚠️ "+((rep&&rep.erreur)||"Action non reçue par le serveur. Vérifiez la connexion, puis réessayez.");
@@ -2251,7 +2382,7 @@ function afficherTv(code){
           ?"Prochaine partie : "+p.jeu+" — l’animateur va la lancer !"
           :"✅ Inscription terminée — la partie va commencer !")
         :ETATS[p.etat];
-    remplirJoueurs("#tv-joueurs",p,false);
+    remplirJoueurs("#tv-joueurs",p,false);afficherMaillon(p,"tv");
     if(enAttente)document.querySelector("#tv-manche").innerHTML="";
     else zoneManche("#tv-manche",p,"tv")};
   fetch("/api/parties/"+code).then(r=>r.json()).then(p=>{if(!p.erreur)afficher(p)});
@@ -2301,6 +2432,7 @@ document.querySelector("#form-rejoindre").onsubmit=async e=>{
       +'<p style="color:#a9b0da;margin:0">Vous êtes dans la salle d’attente.<br>La partie commencera dès que l’animateur la lancera.</p>'
       +'<p id="carte-points" style="font-size:1.5rem;font-weight:800;color:#f4c65d;margin:22px 0 4px"></p>'
       +'<p id="carte-prochain" style="color:#eef0ff;margin:0"></p>'
+      +'<div id="carte-maillon"></div>'
       +'<div style="font-size:1.6rem;margin-top:20px;color:#3fe0d0" aria-hidden="true">● ● ●</div>';
     etat.append(carte);etat.style.cssText="";
     const afficher=p=>{
@@ -2324,6 +2456,7 @@ document.querySelector("#form-rejoindre").onsubmit=async e=>{
           ?"Prochain jeu : "+p.jeu+" — l’animateur va le lancer, restez prêt !"
           :"L’animateur choisira le prochain jeu…";
         const zm=document.querySelector("#participant-manche");if(zm)zm.innerHTML="";
+        afficherMaillon(p,"participant");
         window.__resultatLynx=null;
       }
       document.querySelector("#participant-jeu").textContent=libelleSession(p);

@@ -248,13 +248,90 @@ function synchroniserTrait(p) {
   }
 }
 function marquerFinPartie(p) {
+  capturerManche(p);
   const mc = p.mancheEnCours;
   if ((JEUX_3_MANCHES.has(p.jeu) || p.jeu === JEU_DEVINETTES) &&
       mc && mc.close && rangPartie(p) >= totalManchesPartie(p)) {
     p.partieTerminee = true;
     if (p.jeu !== JEU_DEVINETTES) p.manches = 3;
     synchroniserTrait(p);
+    preparerMaillon(p);
   }
+}
+// --- Maillon faible (demande de Jean, 2027-01-01) : jeu collectif, pour
+// l'animation. Après chaque partie, on détermine le maillon faible : le
+// moins de points gagnés DANS CETTE PARTIE ; à égalité, le plus de temps
+// total de réponse/réalisation sur les manches (GO -> réponse/validation,
+// non-réponse = temps plein de la manche). Égalité exacte (mêmes points,
+// même temps au dixième) : candidats au vote en public, l'animateur
+// confirme le choix final (on vote pour SAUVER : le moins sauvé reste) ; le désigné passe devant (danse, chanson ou
+// défi du public). Historique conservé dans la session, durable (Neon).
+function capturerManche(p) {
+  const mc = p.mancheEnCours;
+  if (!mc || !mc.close || mc.captureMaillon) return;
+  mc.captureMaillon = true;
+  const gains = {}, temps = {};
+  for (const part of p.participants) {
+    const r = (mc.reponses || {})[part.id];
+    const res = (mc.resultats || []).find(x => x.id === part.id);
+    gains[part.id] = r ? (r.gains || 0) : res ? (res.gains || 0) : 0;
+    let t = (mc.tempsAction || {})[part.id];
+    if (t == null && r && r.ecoule != null) t = r.ecoule;
+    if (t == null) t = mc.duree || 0; // pas de réponse : temps plein
+    temps[part.id] = Math.round(Math.max(0, Math.min(mc.duree || t, t)) * 10) / 10;
+  }
+  (p.historiquePartie = p.historiquePartie || []).push({ gains, temps });
+}
+function preparerMaillon(p) {
+  if (p.maillon) return; // déjà déterminé pour cette partie
+  capturerManche(p);
+  const stats = {};
+  for (const h of p.historiquePartie || [])
+    for (const id of Object.keys(h.gains)) {
+      const st = stats[id] = stats[id] || { points: 0, temps: 0, manches: 0 };
+      st.points += h.gains[id]; st.temps += h.temps[id] || 0; st.manches++;
+    }
+  const classement = p.participants.filter(x => stats[x.id]).map(x => ({
+    id: x.id, prenom: x.prenom, points: stats[x.id].points,
+    temps: Math.round(stats[x.id].temps * 10) / 10, manches: stats[x.id].manches,
+  })).sort((a, b) => a.points - b.points || b.temps - a.temps);
+  if (p.participants.length < 2 || classement.length < 2) {
+    p.maillon = { jeu: p.jeu, etat: "aucun", candidats: [], votes: {}, designe: null,
+      gage: null, classement,
+      message: "🔗 Maillon faible : avec un seul participant, pas de maillon faible cette fois !" };
+    return;
+  }
+  const minPoints = Math.min(...classement.map(x => x.points));
+  const bas = classement.filter(x => x.points === minPoints);
+  const maxTemps = Math.max(...bas.map(x => x.temps));
+  const candidats = bas.filter(x => x.temps === maxTemps);
+  p.maillon = { jeu: p.jeu, candidats, votes: {}, designe: null, gage: null,
+    classement, creeLe: new Date().toISOString(),
+    etat: candidats.length > 1 ? "candidats" : "designe" };
+  if (candidats.length === 1) p.maillon.designe = candidats[0].id;
+}
+function archiverMaillon(p) {
+  const m = p.maillon;
+  if (!m || m.archive || m.etat === "aucun") return;
+  m.archive = true;
+  const designe = m.candidats.find(c => c.id === m.designe) || null;
+  (p.historiqueMaillons = p.historiqueMaillons || []).push({
+    jeu: m.jeu, date: new Date().toISOString(),
+    candidats: m.candidats.map(c => ({ prenom: c.prenom, points: c.points, temps: c.temps })),
+    designe: designe ? designe.prenom : null,
+    points: designe ? designe.points : null, temps: designe ? designe.temps : null,
+    gage: m.gage || null, accompli: m.etat === "accompli", passe: m.etat === "passe",
+  });
+}
+function vueMaillon(p) {
+  const m = p.maillon;
+  if (!m) return null;
+  const compte = {};
+  for (const v of Object.values(m.votes || {})) compte[v] = (compte[v] || 0) + 1;
+  return { jeu: m.jeu, etat: m.etat, message: m.message || null,
+    candidats: m.candidats.map(c => ({ ...c, voix: compte[c.id] || 0 })),
+    classement: m.classement || [], designe: m.designe, gage: m.gage,
+    ontVote: Object.keys(m.votes || {}) };
 }
 const messagePartieTerminee = p => "🏁 Partie de " + p.jeu + " terminée : " +
   (p.jeu === JEU_DEVINETTES
@@ -282,6 +359,8 @@ function vuePublique(p) {
     inscriptionOuverte: p.inscriptionOuverte !== false &&
       !(p.mancheEnCours && !p.mancheEnCours.close) && p.etat !== "terminee",
     participants: p.participants.map(x => ({ id: x.id, prenom: x.prenom, points: x.points })),
+    maillon: vueMaillon(p),
+    historiqueMaillons: p.historiqueMaillons || [],
     chaises: p.chaises || [],
     chaisesLibres: (p.chaises || []).filter(c =>
       !p.participants.some(x => x.prenom.toLowerCase() === c.toLowerCase())),
@@ -477,7 +556,7 @@ function corrClore(p, mc) {
       gains = CORR_PTS[mc.verrous[part.id].tour - 1] || 0;
     }
     part.points += gains;
-    mc.resultats.push({ prenom: part.prenom, gains, points: part.points });
+    mc.resultats.push({ id: part.id, prenom: part.prenom, gains, points: part.points });
   }
   mc.revelation = Object.keys(mc.paires)
     .filter(id => id < mc.paires[id])
@@ -551,6 +630,7 @@ function cloreManche(p) {
     }
   }
   mc.close = true;
+  capturerManche(p);
   // Fin de partie (règle générale de Jean) : après la manche 3, la partie
   // est terminée pour tous les jeux. Elle ne recommence pas à Facile.
   marquerFinPartie(p);
@@ -747,7 +827,7 @@ async function api(req, res, url) {
       etat: "attente", manche: 0, lancements: 0, partieTerminee: false,
       traitLancements: 0, traitDerniereFigure: null,
       traitTerminee: false, creeeLe: new Date().toISOString(), participants: [], proprietaire: proprietaire.id,
-      inscriptionOuverte: true,
+      inscriptionOuverte: true, historiquePartie: [], maillon: null, historiqueMaillons: [],
       // Mon Correspondant : noms déjà écrits sur les chaises, visibles de tous.
       chaises: [...new Set((Array.isArray(b.chaises) ? b.chaises : [])
         .map(x => String(x).trim().slice(0, 24)).filter(Boolean))].slice(0, 40),
@@ -810,7 +890,7 @@ async function api(req, res, url) {
   }
   if (sous === "/controle" && req.method === "POST") {
     const b = await corps(req);
-    const transitions = { demarrer: "en-cours", pause: "pause", reprendre: "en-cours", terminer: "terminee", manche: null, clore: null, "changer-jeu": null, "fermer-inscription": null, "rouvrir-inscription": null, "terminer-partie": null };
+    const transitions = { demarrer: "en-cours", pause: "pause", reprendre: "en-cours", terminer: "terminee", manche: null, clore: null, "changer-jeu": null, "fermer-inscription": null, "rouvrir-inscription": null, "terminer-partie": null, "maillon-lancer-vote": null, "maillon-clore-vote": null, "maillon-designer": null, "maillon-gage": null, "maillon-accompli": null, "maillon-passer": null };
     if (!(b.action in transitions)) return json(res, 400, { erreur: "Action inconnue" });
     // Une session terminée est terminée pour de bon : aucun contrôle
     // (changer de jeu, démarrer, manche…) ne la ressuscite. Seul
@@ -829,10 +909,59 @@ async function api(req, res, url) {
       p.inscriptionOuverte = true;
       if (!p.mancheEnCours) p.etat = "attente";
     }
-    if (b.action === "changer-jeu") {
+    if (b.action.startsWith("maillon-")) {
+      const m = p.maillon;
+      if (!m || m.etat === "aucun")
+        return json(res, 409, { erreur: "Aucun maillon faible à gérer pour cette partie." });
+      if (b.action === "maillon-lancer-vote") {
+        if (m.candidats.length < 2 || m.etat !== "candidats")
+          return json(res, 409, { erreur: "Le vote sert quand plusieurs candidats sont à égalité." });
+        m.etat = "vote";
+      } else if (b.action === "maillon-clore-vote") {
+        // On vote pour SAUVER (précision de Jean) : les plus sauvés sont
+        // épargnés, le moins sauvé devient LE maillon faible. Égalité du
+        // moins sauvé : l'animateur tranche parmi eux.
+        if (m.etat !== "vote")
+          return json(res, 409, { erreur: "Le vote de sauvetage n’est pas ouvert." });
+        const compte = {};
+        for (const v of Object.values(m.votes)) compte[v] = (compte[v] || 0) + 1;
+        const min = Math.min(...m.candidats.map(c => compte[c.id] || 0));
+        const moinsSauves = m.candidats.filter(c => (compte[c.id] || 0) === min);
+        if (moinsSauves.length === 1) { m.designe = moinsSauves[0].id; m.etat = "designe"; }
+        else m.etat = "vote-clos";
+      } else if (b.action === "maillon-designer") {
+        if (!m.candidats.some(c => c.id === b.participant))
+          return json(res, 400, { erreur: "Choisissez le maillon faible parmi les candidats à égalité." });
+        if (m.etat === "vote-clos") {
+          const compte = {};
+          for (const v of Object.values(m.votes)) compte[v] = (compte[v] || 0) + 1;
+          const min = Math.min(...m.candidats.map(c => compte[c.id] || 0));
+          if ((compte[b.participant] || 0) !== min)
+            return json(res, 409, { erreur: "Ce candidat a été sauvé par le vote : tranchez parmi les moins sauvés." });
+        }
+        if (!["candidats", "vote", "vote-clos", "designe"].includes(m.etat))
+          return json(res, 409, { erreur: "Le moment du maillon faible est déjà terminé pour cette partie." });
+        m.designe = b.participant; m.etat = "designe";
+      } else if (b.action === "maillon-gage") {
+        if (!m.designe) return json(res, 409, { erreur: "Désignez d’abord le maillon faible." });
+        const gage = String(b.gage || "").trim().slice(0, 120);
+        if (!gage) return json(res, 400, { erreur: "Choisissez ou écrivez le défi (danse, chanson, défi du public…)." });
+        m.gage = gage;
+      } else if (b.action === "maillon-accompli") {
+        if (!m.designe) return json(res, 409, { erreur: "Désignez d’abord le maillon faible." });
+        m.etat = "accompli"; archiverMaillon(p);
+      } else if (b.action === "maillon-passer") {
+        if (!["candidats", "vote", "vote-clos", "designe"].includes(m.etat))
+          return json(res, 409, { erreur: "Le moment du maillon faible est déjà terminé pour cette partie." });
+        m.etat = "passe"; archiverMaillon(p);
+      }
+    }
+    else if (b.action === "changer-jeu") {
       // Même session Arena, même code : on change de jeu sans que personne
       // ait à rescanner. Participants et points de la soirée sont conservés.
       cloreManche(p);
+      archiverMaillon(p); // maillon non résolu : conservé dans l'historique
+      p.historiquePartie = []; p.maillon = null;
       p.jeu = String(b.jeu || "THE ARENA — Salle d’attente").slice(0, 80);
       if (JEUX_SANS_NIVEAU.has(p.jeu)) p.niveau = "Facile";
       else if (["Facile", "Intermédiaire", "Expert"].includes(b.niveau)) p.niveau = b.niveau;
@@ -856,6 +985,7 @@ async function api(req, res, url) {
           "ou changez de jeu dans le menu ☰." });
       cloreManche(p);
       p.partieTerminee = true; p.etat = "en-cours";
+      preparerMaillon(p);
     }
     else if (b.action === "clore") { cloreManche(p); }
     else if (b.action === "manche") {
@@ -872,7 +1002,7 @@ async function api(req, res, url) {
     // « Manche suivante » prépare seulement : c'est le lancement qui avance
     // le numéro de manche, sinon on sautait un numéro (et un niveau).
     else if (b.action !== "fermer-inscription" && b.action !== "rouvrir-inscription") {
-      if (b.action === "terminer") cloreManche(p); // résultats figés, puis soirée finie
+      if (b.action === "terminer") { cloreManche(p); archiverMaillon(p); } // résultats figés, puis soirée finie
       p.etat = transitions[b.action];
       if (b.action === "demarrer" || b.action === "terminer") p.inscriptionOuverte = false;
     }
@@ -1119,6 +1249,12 @@ async function api(req, res, url) {
       return json(res, 409, { erreur: "Attendez la fin du compte à rebours (3-2-1-GO) !" });
     const part = p.participants.find(x => x.id === b.participant);
     if (!part) return json(res, 404, { erreur: "Participant introuvable." });
+    // Maillon faible : temps de la dernière action de la manche (GO ->
+    // réponse/validation), plafonné à la durée de la manche.
+    mc.tempsAction = mc.tempsAction || {};
+    if (!(mc.type === "trait" && b.valeur === "erreur"))
+      mc.tempsAction[part.id] = Math.round(Math.min(mc.duree || 0,
+        Math.max(0, (Date.now() - mc.debut) / 1000)) * 10) / 10;
     if (mc.type === "correspondant") {
       const v = b.valeur;
       if (mc.phase === "question") {
@@ -1289,7 +1425,7 @@ async function api(req, res, url) {
         const rang = mc.ordre.filter(id => mc.reponses[id] && mc.reponses[id].complet).length;
         gains = ok * 20 + (ok === mc.sol.length ? Math.max(0, 20 - 2 * rang) : 0);
       } else gains = ok === mc.sol.length && choix.length === mc.sol.length ? 100 : 0;
-      mc.reponses[part.id] = { valeur: b.valeur, gains, complet: ok === mc.sol.length, credite: true };
+      mc.reponses[part.id] = { valeur: b.valeur, gains, complet: ok === mc.sol.length, credite: true, ecoule: Math.round(ecoule * 10) / 10 };
       part.points += gains; // points visibles tout de suite au classement
       if (p.participants.length && Object.keys(mc.reponses).length >= p.participants.length) cloreManche(p);
       sauvegarder(); diffuser(p.code);
@@ -1310,6 +1446,22 @@ async function api(req, res, url) {
     if (p.participants.length && Object.keys(mc.reponses).length >= p.participants.length) cloreManche(p);
     sauvegarder(); diffuser(p.code);
     return json(res, 200, { recue: true, close: mc.close });
+  }
+
+  if (sous === "/maillon-vote" && req.method === "POST") {
+    const b = await corps(req);
+    const m = p.maillon;
+    if (!m || m.etat !== "vote")
+      return json(res, 409, { erreur: "Le vote du maillon faible n’est pas ouvert." });
+    const votant = p.participants.find(x => x.id === b.participant);
+    if (!votant) return json(res, 404, { erreur: "Participant introuvable." });
+    if (!m.candidats.some(c => c.id === b.candidat))
+      return json(res, 400, { erreur: "Votez pour sauver un des candidats à égalité." });
+    if (b.candidat === votant.id && m.candidats.length > 1)
+      return json(res, 400, { erreur: "On ne se sauve pas soi-même : votez pour sauver un autre candidat, ou laissez le public décider !" });
+    m.votes[votant.id] = b.candidat;
+    sauvegarder(); diffuser(p.code);
+    return json(res, 200, { recue: true, maillon: vueMaillon(p) });
   }
 
   if (sous === "/retirer" && req.method === "POST") {

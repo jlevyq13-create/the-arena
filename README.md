@@ -116,3 +116,22 @@ restaurent les cookies). La session Arena en cours n'est jamais terminée
 par une déconnexion ou une fermeture de page : elle reste vivante,
 participants et points intacts, et reprenable après reconnexion
 (encadré « Session en cours » ou « Mes sessions »).
+
+## Maillon faible (après chaque partie)
+
+Jeu collectif, pour l'animation : à la fin de chaque partie (page de
+résultats), le serveur détermine le maillon faible — le moins de points
+gagnés dans cette partie ; à égalité, le plus de temps total de
+réponse/réalisation sur les manches (GO → réponse/validation, non-réponse
+= temps plein de la manche). Candidat unique : désigné directement.
+Égalité exacte (mêmes points, même temps) : l'animateur lance le vote en
+public sur les téléphones — on vote pour **sauver** ; les plus sauvés sont
+épargnés, le moins sauvé devient le maillon faible (l'animateur clôt le
+vote et tranche en cas d'égalité des moins sauvés). Résultats du vote en
+direct et en grand sur la télévision. Le désigné passe devant : danse,
+chanson, défi du public ou défi écrit par l'animateur, puis « Défi
+accompli » (ou « Passer »). L'historique des maillons faibles de chaque
+jeu est conservé dans la session (durable avec Neon), visible chez
+l'animateur et résumé sur la TV en fin de session. Avec un seul
+participant, pas de maillon faible. Le simulateur (joueurs fictifs) ne
+l'applique pas : c'est un moment d'animation en groupe réel.
