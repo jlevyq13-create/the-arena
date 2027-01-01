@@ -20,7 +20,32 @@ li{list-style:none;padding:14px 0;border-bottom:1px solid #2c356b}ul{padding:0}
 li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 .code{font-size:clamp(2.6rem,15vw,4.5rem);letter-spacing:.12em;color:var(--turq);text-align:center;margin:12px 0}
 #etat{color:var(--turq);min-height:1.5em}[hidden]{display:none}
-.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g>*{background:var(--bloc);border-radius:12px;padding:8px;font-size:.9rem}.rond{width:30%;height:90px;border-radius:50%;margin-right:3%}select{width:100%;min-height:48px;background:var(--bloc);color:var(--texte);font:inherit;margin-top:6px}.dv{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dv div{border-radius:6px;padding:22px 10px;text-align:center;font-weight:600;font-size:1.25rem;min-height:110px}.q{font:800 1.5rem Unbounded,system-ui;color:var(--texte)}.anim>*{animation:pop .4s both}@keyframes pop{from{transform:scale(.85);opacity:0}}textarea{background:var(--bloc);color:var(--texte);font:inherit}.espaces{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}.espaces button{min-height:84px;margin:0;text-align:left;padding:14px}.espaces small{display:block;font-weight:400;color:var(--doux);margin-top:4px}.tv{text-align:center;padding:40px 10px}.tv h2{font-size:clamp(2rem,9vw,4rem)}@media (prefers-reduced-motion){.anim>*{animation:none}}</style></head><body>
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g>*{background:var(--bloc);border-radius:12px;padding:8px;font-size:.9rem}.rond{width:30%;height:90px;border-radius:50%;margin-right:3%}select{width:100%;min-height:48px;background:var(--bloc);color:var(--texte);font:inherit;margin-top:6px}.dv{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dv div{border-radius:6px;padding:22px 10px;text-align:center;font-weight:600;font-size:1.25rem;min-height:110px}.q{font:800 1.5rem Unbounded,system-ui;color:var(--texte)}.anim>*{animation:pop .4s both}@keyframes pop{from{transform:scale(.85);opacity:0}}textarea{background:var(--bloc);color:var(--texte);font:inherit}.espaces{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}.espaces button{min-height:84px;margin:0;text-align:left;padding:14px}.espaces small{display:block;font-weight:400;color:var(--doux);margin-top:4px}.tv{text-align:center;padding:40px 10px}.tv h2{font-size:clamp(2rem,9vw,4rem)}/* Les 13 Boules : grosses pierres plates à deux faces (demande de Jean).
+   Face cachée : belle couleur vive, dorée par défaut, relief et reflet.
+   Face retournée : numéro centré sur pierre claire, retournement animé. */
+.boules-grille{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;max-width:440px;margin:14px auto;perspective:700px}
+.boule{--boule-couleur:#d4af37;position:relative;width:100%;min-height:0;aspect-ratio:1;margin:0;padding:0;border-radius:48% 52% 50% 50%/52% 48% 52% 48%;color:#3a2a00;font-size:1.7rem;font-weight:900;cursor:pointer;transform-style:preserve-3d;transition:transform .55s ease,opacity .4s ease,box-shadow .3s ease;background:
+ radial-gradient(circle at 32% 26%,rgba(255,255,255,.95) 0 7%,rgba(255,255,255,.35) 16%,transparent 34%),
+ radial-gradient(circle at 72% 82%,rgba(0,0,0,.38),transparent 55%),
+ repeating-radial-gradient(circle at 45% 40%,rgba(255,255,255,.10) 0 3px,transparent 3px 7px),
+ radial-gradient(circle at 50% 45%,var(--boule-couleur) 0 58%,color-mix(in srgb,var(--boule-couleur) 62%,#000) 100%);
+ box-shadow:inset 0 -12px 18px rgba(0,0,0,.42),inset 0 10px 16px rgba(255,255,255,.42),inset -8px 0 14px rgba(0,0,0,.18),0 10px 18px rgba(0,0,0,.5)}
+.boule:nth-child(3n){border-radius:52% 48% 46% 54%/48% 54% 46% 52%}
+.boule:nth-child(4n+1){border-radius:50% 50% 54% 46%/46% 52% 48% 54%}
+.boule:not(:disabled):active{transform:scale(.94)}
+.boule .boule-num{display:flex;align-items:center;justify-content:center;width:100%;height:100%;text-shadow:0 1px 0 rgba(255,255,255,.55)}
+.boule.retournee{transform:rotateY(180deg);color:#2b2110;background:
+ radial-gradient(circle at 34% 26%,rgba(255,255,255,.9),transparent 38%),
+ repeating-radial-gradient(circle at 55% 45%,rgba(120,90,40,.10) 0 3px,transparent 3px 8px),
+ radial-gradient(circle at 50% 45%,#fff6dd 0 55%,#e8d3a0 78%,#b98f45 100%);
+ box-shadow:inset 0 -10px 16px rgba(90,60,10,.35),inset 0 8px 14px rgba(255,255,255,.7),0 10px 18px rgba(0,0,0,.5)}
+.boule.retournee .boule-num{transform:rotateY(180deg)}
+.boule.bonne{outline:4px solid #2ecc71;outline-offset:2px}
+.boule.erreur{outline:5px solid #e63946;outline-offset:2px;color:#7a0d1c}
+.boule.estompee{opacity:.32;filter:saturate(.45)}
+.boule:disabled{opacity:1;cursor:default}
+.boule.estompee:disabled{opacity:.32}
+@media (prefers-reduced-motion){.anim>*{animation:none}.boule{transition:none}}</style></head><body>
 <button id="menu-bouton" aria-label="Ouvrir le menu des jeux" style="position:fixed;top:14px;left:14px;width:54px;height:54px;min-height:54px;border-radius:14px;font-size:1.6rem;z-index:60;margin:0">☰</button>
 <nav id="menu-jeux" hidden style="position:fixed;top:0;left:0;height:100%;width:min(320px,86vw);background:#121839;z-index:59;padding:84px 16px 24px;overflow:auto;box-shadow:8px 0 30px rgba(0,0,0,.5)">
 <h2 style="margin-top:0">🎮 Choisir un jeu</h2>
@@ -75,9 +100,9 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <details style="margin:10px 0"><summary style="cursor:pointer;color:#f4c65d;font-weight:700">🎧 Son Mystère — bibliothèque de sons (à valider)</summary>
 <p>Aucun son n’entre dans les parties sans votre approbation. Écoutez chaque son, puis APPROUVER ou REFUSER. Les sons intégrés sont synthétisés localement (aucun fichier externe, fonctionnent sans Internet); vous pouvez aussi ajouter vos propres enregistrements par adresse audio, à valider de la même façon.</p>
 <div id="admin-sons"></div></details>
-<details style="margin:10px 0"><summary style="cursor:pointer;color:#f4c65d;font-weight:700">🔴 Les 13 Boules — couleur des boules</summary>
-<p>Toutes les boules ont la même couleur au verso. Choisissez-la ici; elle est sauvegardée sur cet appareil et envoyée aux téléphones quand l’animateur lance une manche depuis cet appareil.</p>
-<input type="color" id="admin-boules-couleur" value="#e63946"></details>
+<details style="margin:10px 0"><summary style="cursor:pointer;color:#f4c65d;font-weight:700">🟡 Les 13 Boules — couleur des boules</summary>
+<p>Toutes les boules ont la même couleur sur la face cachée : <b>dorée par défaut</b> (choix de Jean), comme de grosses pierres dorées. Vous pouvez la changer ici; elle est sauvegardée sur cet appareil et envoyée aux téléphones quand l’animateur lance une manche depuis cet appareil.</p>
+<input type="color" id="admin-boules-couleur" value="#d4af37"></details>
 <details style="margin:10px 0"><summary style="cursor:pointer;color:#f4c65d;font-weight:700">🗂️ Catégories et ajout de jeu ou de quiz</summary><div id="admin-cats"></div>
 <p>Le catalogue est extensible : ajoutez un jeu ici, il apparaît aussitôt au catalogue (statut « Bientôt » jusqu’à ce que son module soit branché).</p>
 <form id="form-jeu"><label for="jeu-nom">Nom du jeu</label><input id="jeu-nom" maxlength="40" placeholder="Ex. : Mémoire des couleurs">
@@ -203,6 +228,7 @@ li span{float:right;color:var(--doux)}li.on span{color:var(--turq)}
 <div id="anim-manche-zone"></div>
 <button id="anim-lancer-manche">🎯 Lancer la manche</button>
 <button id="anim-clore" class="sec">Clore la manche et révéler</button>
+<button id="anim-terminer-partie" class="sec" hidden>🏁 Terminer la partie (arrêter les devinettes)</button>
 <button id="anim-changer-jeu" class="sec">🔄 Changer de jeu (personne ne rescanne)</button>
 <button id="anim-terminer" class="sec" style="border-color:#e63946;color:#ff8fa3">🏁 Terminer la session (fin de la soirée)</button>
 <button id="anim-rouvrir-inscription" class="sec">📝 Rouvrir l’inscription (revoir le code)</button>
@@ -245,7 +271,11 @@ if(!window.claude)window.claude={use:async nom=>nom==="user"?{id:async()=>"local
 <script>
 const JEUX=[["Mon Correspondant",true,"Déduction et social"],["L’Œil de Lynx",true,"Observation"],["Son Mystère",true,"Écoute"],["L’Espion",true,"Déduction et bluff"],["Le Trait impossible",true,"Logique et tracé"],["Anneaux enchevêtrés",true,"Puzzle"],["Le Grand Défi des devinettes",true,"Quiz"],["Réflexe",true,"Rapidité"],["Le Défi des formes",true,"Puzzle spatial"],["Les 13 Boules",true,"Mémoire et concentration"]];
 const $=s=>document.querySelector(s);let db=null,uid=null,parties=[],courante=null;
-const JEUX_3_MANCHES=["Réflexe","Le Grand Défi des devinettes","L’Espion","L’Œil de Lynx","Le Trait impossible","Anneaux enchevêtrés","Mon Correspondant","Le Défi des formes","Les 13 Boules","Son Mystère"];
+const JEUX_3_MANCHES=["Réflexe","L’Espion","L’Œil de Lynx","Le Trait impossible","Anneaux enchevêtrés","Mon Correspondant","Le Défi des formes","Les 13 Boules","Son Mystère"];
+// Exception Devinettes (Jean) : l'animateur décide du nombre de questions
+// et du moment d'arrêter ; progression par tiers Facile/Intermédiaire/Expert.
+const JEU_DEVINETTES="Le Grand Défi des devinettes";
+const niveauDevinettes=(rang,total)=>Math.min(2,Math.floor(rang*3/Math.max(1,total)));
 const JEUX_SANS_NIVEAU=["Mon Correspondant","Les 13 Boules"];
 const ACTIFS=(()=>{try{return JSON.parse(localStorage.getItem("arena-jeux-actifs"))||{}}catch(e){return{}}})();
 const JEUX_PERSO=(()=>{try{return JSON.parse(localStorage.getItem("arena-jeux-perso"))||[]}catch(e){return[]}})();
@@ -710,14 +740,18 @@ reglages:[["n",[[3,"3 défis (sans niveaux), puis arrêt sur les résultats"]]]]
 debut(S){R.n=3;S.m=1;S.manches=0;S.deja=[];S.tot={};S.memes=1;defi(S)},
 duree:S=>S.phase==="corrige"?(S.J.some(p=>p.comp==="manuel")?1e9:5):300,
 attendus:S=>S.phase==="jeu"?S.J.filter(p=>!S.etats[p.id].fini).map(p=>p.id):[],
-ecran:S=>S.phase==="fin"?"Classement final":"🔴 Les 13 Boules · défi "+S.m+"/"+R.n+" · "+
+ecran:S=>S.phase==="fin"?"Classement final":"🟡 Les 13 Boules · défi "+S.m+"/"+R.n+" · "+
  S.J.map(p=>p.nom+" "+S.etats[p.id].trouves+"/13").join(" · "),
 image:S=>S.phase==="fin"?null:{t:S.phase==="corrige"?"Résultats : "+S.J.map(p=>p.nom+" "+S.etats[p.id].trouves+"/13").join(", "):"Cherchez 1, 2, 3… jusqu’à 13. La boule 1 est toujours à la première place !"},
-vue(S){const e=S.etats[1];if(S.phase!=="jeu"||e.fini)return{t:S.phase==="fin"?"Partie terminée":"Manche terminée pour vous : "+e.trouves+"/13"};
- return{t:"Cherchez le numéro "+(e.trouves+1)+" ("+e.trouves+"/13)",
-  o:Array.from({length:13},(_,i)=>["flip:"+i,i===0?"🔴 Boule 1 (place fixe)":"🔴 Boule "+(i+1)])}},
+vue(S){const e=S.etats[1];if(S.phase!=="jeu"||e.fini)return{t:S.phase==="fin"?"Partie terminée":(e.trouves===13?"🎉 BRAVO, DÉFI RÉUSSI !":"Manche terminée pour vous : "+e.trouves+"/13"),boules:e.retournees||{}};
+ return{t:"Cherchez le numéro "+(e.trouves+1)+" ("+e.trouves+"/13) — touchez une pierre dorée",
+  boules:e.retournees||{},
+  o:Array.from({length:13},(_,i)=>["flip:"+i,(e.retournees||{})[i]!=null?String(e.retournees[i]):"✦"])}},
 valide(S,i,v){const e=S.etats[i];if(e.fini)return true;
  const pos=+String(v).replace("flip:",""),numero=S.dispos[i][pos];
+ e.retournees=e.retournees||{};
+ if(e.retournees[pos]!=null)return false;
+ e.retournees[pos]=numero;
  if(numero===e.trouves+1){e.trouves++;if(e.trouves===13)e.fini=true}
  else e.fini=true;
  if(e.fini)S.quand[i]=S.age;
@@ -837,11 +871,11 @@ const etatQ=x=>AP[x.id]&&AP[x.id].v===sig(x)?AP[x.id]:{st:"",ok:false};
 const actives=()=>[...Q.values()].filter(x=>!x.supprime&&x.actif&&etatQ(x).ok);
 const filtre=()=>actives().filter(x=>(!R.cat||x.c===R.cat-1)&&(!R.niv||x.n===R.niv-1));
 let ctx;function bip(f){if(!R.son||typeof AudioContext==="undefined")return;try{ctx=ctx||new AudioContext();const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;g.gain.value=.05;o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+.12)}catch(e){}}
-function defi(S){R.niv=S.m;let l=filtre().filter(x=>!S.deja.includes(x.id));let x=R.q&&l.find(y=>y.id===R.q)||mel(l)[0];R.q=0;if(!x){S.phase="fin";return}
+function defi(S){R.niv=Math.min(2,Math.floor((S.m-1)*3/Math.max(1,R.n)))+1;let l=filtre().filter(x=>!S.deja.includes(x.id));let x=R.q&&l.find(y=>y.id===R.q)||mel(l)[0];R.q=0;if(!x){S.phase="fin";return}
  S.deja.push(x.id);S.D={id:x.id,q:x.q,c:x.c,n:x.n,o:mel(x.o),bon:x.o[0]};S.quand={};S.phase="jeu"}
 const reste=S=>Math.max(0,Math.ceil((R.duree/.9-S.age)*.9));
 const A={R,CATS,NIV,COUL,Q,BASE,filtre,net,nom:"Le Grand Défi des devinettes",strict:1,
-get reglages(){return[["cat",[[0,"Toutes les catégories"],...CATS.map((c,i)=>[i+1,c])]],["niv",[[0,"Progressif : Facile → Intermédiaire → Expert"]]],["n",[[3,"3 manches, puis arrêt sur les résultats"]]],["duree",[10,15,20,30].map(n=>[n,n+" secondes"])],["bonus",[[0,"Sans bonus de rapidité"],[1,"Avec bonus de rapidité (jusqu’à 50)"]]],["son",[[0,"Sans son"],[1,"Son discret"]]],["sel",[[0,"Sélection aléatoire"],[1,"Sélection manuelle"]]]]},
+get reglages(){return[["cat",[[0,"Toutes les catégories"],...CATS.map((c,i)=>[i+1,c])]],["niv",[[0,"Progressif : Facile → Intermédiaire → Expert"]]],["n",[3,5,10,15,20,30].map(n=>[n,n+" questions (l’animateur décide, arrêt possible à tout moment)"])],["duree",[10,15,20,30].map(n=>[n,n+" secondes"])],["bonus",[[0,"Sans bonus de rapidité"],[1,"Avec bonus de rapidité (jusqu’à 50)"]]],["son",[[0,"Sans son"],[1,"Son discret"]]],["sel",[[0,"Sélection aléatoire"],[1,"Sélection manuelle"]]]]},
 jouerSerie(D){try{ctx=ctx||new AudioContext();ctx.resume();src&&src.stop();
   const t0=ctx.currentTime+.05;
   const joue=(i,url,quand,gain,duree)=>{if(url){const a=new Audio(url);a.volume=Math.min(1,gain*R.vol/3);
@@ -854,7 +888,7 @@ jouerSerie(D){try{ctx=ctx||new AudioContext();ctx.resume();src&&src.stop();
     joue(D.sons[0],D.urls&&D.urls[0],t0+.6,D.gainPrincipal,3);
   }else D.sons.forEach((i,k)=>joue(i,D.urls&&D.urls[k],t0+k*2.1,1,2));
  }catch(e){alert("Son indisponible : "+e.message)}},
-debut(S){R.n=3;S.m=1;S.manches=0;S.deja=[];S.tot={};S.memes=1;defi(S)},
+debut(S){R.n=Math.min(30,Math.max(1,R.n||10));S.m=1;S.manches=0;S.deja=[];S.tot={};S.memes=1;defi(S)},
 duree:S=>S.phase==="corrige"?(S.J.some(p=>p.comp==="manuel")?1e9:5):Math.round(R.duree/.9),
 attendus:S=>S.phase==="jeu"?S.J.map(p=>p.id):[],
 ecran(S){if(S.phase==="jeu"&&reste(S)<=3)bip(660);return S.phase==="fin"?(S.D?"Classement final":"Aucune devinette approuvée : ouvrez l’administration."):"Manche "+S.m+"/"+R.n+" · "+CATS[S.D.c]+" · "+NIV[S.D.n]+(S.phase==="jeu"?" · ⏱ "+reste(S)+" s · "+Object.keys(S.rep).length+" réponses":" · résultats")},
@@ -989,7 +1023,12 @@ function dessin(){Z.replaceChildren();const d=lire();el("h2","MODE TEST (joueurs
   if(p.statut==="connecté"&&!(p.id in S.rep)){let controleTrace=null;
    const envoi=x=>{if(x==="effacer"){if(controleTrace)controleTrace.effacer();return}if(repondre(S,p.id,x))dessin()};
    if(v.texte){const i=el("input",null,Z);i.id="saisie";i.placeholder="Votre indice";el("button","Envoyer",Z,()=>envoi(i.value.trim()))}
-   if(v.img)img(v.img,v.touche);if(v.trace)controleTrace=S.A.trace(S.D.f,Z,envoi,p.id,dessin);if(v.touche)el("button","Valider",Z,()=>envoi(choisis.join()));for(const[a,b]of v.o||[]){const n=el("button",b,Z,()=>envoi(a));n.className="sec";if(v.col){const[c,f,t]=window.DEVINE.COUL[a];n.style.cssText="background:"+f+";color:"+t+";min-height:72px;text-align:center"}}}}
+   if(v.img)img(v.img,v.touche);if(v.trace)controleTrace=S.A.trace(S.D.f,Z,envoi,p.id,dessin);if(v.touche)el("button","Valider",Z,()=>envoi(choisis.join()));for(const[a,b]of v.o||[]){const n=el("button",b,Z,()=>envoi(a));n.className="sec";if(v.col){const[c,f,t]=window.DEVINE.COUL[a];n.style.cssText="background:"+f+";color:"+t+";min-height:72px;text-align:center"}
+   if(S.A===window.BOULES){n.className="boule";n.style.cssText="display:inline-block;width:calc(25% - 10px);margin:5px;vertical-align:top";
+    try{n.style.setProperty("--boule-couleur",localStorage.getItem("arena-boules-couleur")||"#d4af37")}catch(e){}
+    const pos=+String(a).replace("flip:",""),ret=(v.boules||{})[pos];
+    if(ret!=null){n.classList.add("retournee",ret===+b?"bonne":"erreur");n.disabled=true}
+    n.setAttribute("aria-label",ret!=null?"Boule retournée : "+ret:(pos===0?"Pierre dorée, place fixe de la boule 1":"Pierre dorée à retourner"))}}}}
  el("h2","Rapports",Z);for(const r of d.r){const x=el("details",null,Z);el("summary",r.date+" · "+r.n+" joueurs · "+r.etat,x);el("p","Manches jouées : "+r.manches+". Déconnectés : "+(r.coupes.join(", ")||"aucun"),x);for(const[a,b]of r.tests)el("p",a+" : "+b,x)}
  el("button","Effacer les rapports de simulation",Z,()=>{ecrire({n:d.n,r:[]});dessin()}).className="sec"}
 setInterval(()=>{if(!S||!S.lance||pause||Z.parentNode.hidden||S.phase==="fin")return;
@@ -1220,7 +1259,7 @@ const mt=document.querySelector("#modetest");
 })();
 
 (()=>{const c=document.querySelector("#admin-boules-couleur");if(!c)return;
- try{c.value=localStorage.getItem("arena-boules-couleur")||"#e63946"}catch(e){}
+ try{c.value=localStorage.getItem("arena-boules-couleur")||"#d4af37"}catch(e){}
  c.onchange=()=>{try{localStorage.setItem("arena-boules-couleur",c.value)}catch(e){}}})();
 document.querySelector("#admin-test").onclick=()=>mt&&mt.click();
 document.querySelector("#anim-test").onclick=()=>mt&&mt.click();
@@ -1294,13 +1333,13 @@ const REGLES={
 <li>À la fin, les paires sont révélées sur tous les écrans avec ✓ ou ✗, et le classement se met à jour tout seul.</li>
 </ol>
 <p><b>Votre rôle pendant la partie :</b> lancer la manche, laisser les gens réfléchir, et relancer une nouvelle manche quand c’est terminé. Les scores sont calculés par le serveur.</p>`,
-"Les 13 Boules":`<h3>🔴 Les 13 Boules — règles</h3><p>Retourner les boules dans l’ordre 1 à 13. La boule 1 est toujours à la même place; les autres sont mélangées. Une seule erreur et la manche est perdue. 10 points par boule trouvée, +100 si les 13 sont trouvées. Ce jeu n’a pas de niveaux : partie de 3 manches identiques, puis la partie s’arrête sur les résultats.</p>`,
+"Les 13 Boules":`<h3>🟡 Les 13 Boules — règles</h3><p>Retourner les grosses pierres dorées dans l’ordre 1 à 13, sur le téléphone de chaque participant. La boule 1 est toujours à la même place (en haut à gauche); les autres sont mélangées, chacun a son propre mélange. Une seule erreur et la manche est perdue. 10 points par boule trouvée, +100 si les 13 sont trouvées, plus un bonus de rapidité. Ce jeu n’a pas de niveaux : partie de 3 manches identiques, puis la partie s’arrête sur les résultats.</p>`,
 "Le Trait impossible":`<h3>✏️ Le Trait impossible — règles</h3><p>Reproduire la figure d’un seul trait, sans lever le doigt ni repasser sur un segment. La partie compte exactement 3 manches : manche 1 Facile, manche 2 Intermédiaire, manche 3 Expert — ensuite la partie s’arrête totalement et attend qu’on démarre un autre jeu. Temps : 60 s (Facile), 90 s (Intermédiaire), 120 s (Expert). On peut recommencer tant que le temps reste. Choisir une figure précise ci-dessous l’impose pour le prochain lancement seulement.</p>`,
 "Son Mystère":`<h3>🎧 Son Mystère — règles</h3><p>Trois épreuves d’écoute : le Son intrus, le Son caché et la Séquence sonore. Écouter, puis choisir la bonne réponse. Points : 50 / 75 / 100 selon le niveau. Les sons doivent d’abord être approuvés dans l’espace Administrateur. Partie de 3 manches : Facile, Intermédiaire, Expert (épreuves en rotation ou épreuve choisie), puis la partie s’arrête sur les résultats.</p>`,
 "L’Espion":`<h3>🕵️ L’Espion — règles</h3><p>Au moins 3 participants. Tout le monde connaît le mot secret sauf l’espion, qui ne connaît que la catégorie. Indices, discussion, vote : démasquez l’espion sans révéler le mot. Partie de 3 manches : Facile et Intermédiaire en catégories ordinaires, Expert en catégorie Difficiles, puis la partie s’arrête sur les résultats.</p>`,
 "L’Œil de Lynx":`<h3>👁️ L’Œil de Lynx — règles</h3><p>Trois épreuves d’observation en rotation : Différences (Facile), Mémoire (Intermédiaire), Intrus (Expert) — exactement 5 différences, image Mémoire affichée 12 s en Intermédiaire. Après la manche 3, la partie s’arrête sur les résultats.</p>`,
 "Anneaux enchevêtrés":`<h3>⭕ Anneaux enchevêtrés — règles</h3><p>Tourner les anneaux pour défaire tous les liens. La perle blanche est libre; la perle de couleur attend l’anneau de sa couleur. Partie de 3 manches : Facile (6 à 8 anneaux), Intermédiaire (8 à 10), Expert (10 à 15), puis la partie s’arrête sur les résultats.</p>`,
-"Le Grand Défi des devinettes":`<h3>❓ Devinettes — règles</h3><p>Répondre à la devinette parmi les choix proposés, le plus vite possible : 100 points + bonus de rapidité. Partie de 3 manches : devinette Facile, puis Intermédiaire, puis Expert, puis la partie s’arrête sur les résultats.</p>`,
+"Le Grand Défi des devinettes":`<h3>❓ Devinettes — règles</h3><p>Répondre à la devinette parmi les choix proposés, le plus vite possible : 100 points + bonus de rapidité. <b>C’est l’animateur qui décide</b> : il choisit le nombre de questions dans le formulaire (1 à 30) et peut arrêter la partie quand il veut avec le bouton « Terminer la partie ». Les questions montent en difficulté par tiers : premier tiers Facile, deuxième Intermédiaire, dernier Expert, sans répéter une devinette dans la même partie. À la fin, la partie s’arrête sur les résultats.</p>`,
 "Réflexe":`<h3>🚗 Réflexe — règles</h3><p>Arrêter la voiture exactement sur la ligne cible avec le bouton STOP. Plus c’est précis, plus il y a de points. 60 secondes maximum. Partie de 3 manches : voiture lente (Facile), moyenne (Intermédiaire), rapide (Expert), puis la partie s’arrête sur les résultats.</p>`,
 "Le Défi des formes":`<h3>🔷 Le Défi des formes — règles</h3><p>Assembler les pièces dans la silhouette en 60 secondes, puis toucher Valider. Sans validation : 0 point ! Partie de 3 manches : figure Facile, puis Intermédiaire, puis Expert, puis la partie s’arrête sur les résultats.</p>`};
 (()=>{const zone=document.querySelector("#anim-regles"),sel=document.querySelector("#anim-jeu");
@@ -1314,10 +1353,22 @@ const REGLES={
   const champNiveau=document.querySelector("#anim-niveau");
   const note=document.querySelector("#anim-note-progression");
   const jeu3=JEUX_3_MANCHES.includes(sel.value);
-  if(champManches){if(jeu3){champManches.value=3;champManches.disabled=true}
-   else champManches.disabled=false}
-  if(champNiveau)champNiveau.disabled=jeu3;
-  if(note)note.textContent=!jeu3?""
+  const devinettes=sel.value===JEU_DEVINETTES;
+  const labelManches=document.querySelector('label[for="anim-manches"]');
+  if(labelManches)labelManches.textContent=devinettes
+    ?"Nombre de questions de devinettes (c’est vous, l’animateur, qui décidez)"
+    :"Nombre de manches dans cette partie (un seul jeu)";
+  if(champManches){
+    if(devinettes){champManches.disabled=false;champManches.min=1;champManches.max=30;
+      if(!(champManches.value>=1&&champManches.value<=30)||champManches.dataset.devinettes!=="1"){
+        champManches.value=10;champManches.dataset.devinettes="1"}}
+    else{delete champManches.dataset.devinettes;champManches.max=20;
+      if(jeu3){champManches.value=3;champManches.disabled=true}
+      else champManches.disabled=false}}
+  if(champNiveau)champNiveau.disabled=jeu3||devinettes;
+  if(note)note.textContent=devinettes
+    ?"Vous décidez : choisissez le nombre de questions (1 à 30), et arrêtez la partie quand vous voulez avec le bouton « Terminer la partie ». Difficulté par tiers : premier tiers Facile, deuxième Intermédiaire, dernier Expert."
+    :!jeu3?""
     :JEUX_SANS_NIVEAU.includes(sel.value)
     ?"Partie de 3 manches exactement (ce jeu n’a pas de niveaux) — ensuite la partie s’arrête sur les résultats et attend le prochain jeu."
     :"Partie de 3 manches exactement : manche 1 Facile, manche 2 Intermédiaire, manche 3 Expert — le niveau suit la manche automatiquement, puis la partie s’arrête sur les résultats.";
@@ -1422,7 +1473,7 @@ function afficherAnim(p){partieAnim=p;
     const traitFini=!!p.partieTerminee&&p.etat!=="terminee";
     document.querySelector("#anim-invitation").textContent=
       p.etat==="terminee"?"🏁 Session terminée — la soirée est finie. Merci à tous ! Ouvrez une nouvelle session pour recommencer."
-      :traitFini?"🏁 Partie de "+p.jeu+" terminée : les 3 manches sont jouées. Le jeu est arrêté — voici les résultats et le classement. Choisissez la prochaine partie dans le menu ☰ ou avec « Changer de jeu », ou terminez la session. Les participants restent connectés avec leurs points."
+      :traitFini?"🏁 Partie de "+p.jeu+" terminée"+(p.jeu===JEU_DEVINETTES?" après "+(p.lancements||0)+" question(s)":" : les 3 manches sont jouées")+". Le jeu est arrêté — voici les résultats et le classement. Choisissez la prochaine partie dans le menu ☰ ou avec « Changer de jeu », ou terminez la session. Les participants restent connectés avec leurs points."
       :mancheActive?""
       :(p.jeu&&!p.jeu.includes("Salle d’attente"))
         ?"✅ Inscription terminée — commencez la partie de "+p.jeu+" : lancez la manche 1, ou changez de jeu dans le menu ☰."
@@ -1434,6 +1485,8 @@ function afficherAnim(p){partieAnim=p;
     document.querySelector("#anim-clore").hidden=bloquerLancement;
     const btnMancheSuiv=document.querySelector("#anim-manche");
     if(btnMancheSuiv)btnMancheSuiv.disabled=bloquerLancement;
+    const btnTermPartie=document.querySelector("#anim-terminer-partie");
+    if(btnTermPartie)btnTermPartie.hidden=!(p.jeu===JEU_DEVINETTES&&!traitFini&&p.etat!=="terminee"&&(p.lancements||0)>0);
     document.querySelector("#anim-changer-jeu").hidden=p.etat==="terminee";
     document.querySelector("#anim-terminer").hidden=p.etat==="terminee";
     document.querySelector("#anim-etat").textContent=(p.etat==="attente"||!p.manche)
@@ -1486,6 +1539,8 @@ if(btnReprendre)btnReprendre.onclick=()=>window.ARENA_ANIM_SESSION();
   }catch(e){}})();
 async function controleAnim(action){
   if(!codeAnim)return;
+  if(action==="terminer-partie"&&!confirm("Terminer la partie de devinettes maintenant ?\n\nLa question en cours se clôt avec ses résultats, puis la page de résultats s’affiche. La session reste ouverte : vous pourrez commencer un autre jeu, les participants gardent leurs points."))
+    return;
   if(action==="terminer"&&!confirm("Terminer la session ?\n\nC’est la fin de la soirée : les participants et la télévision verront la session terminée, et elle ne pourra pas être reprise, même après déconnexion ou fermeture de la page.\n\nPour seulement changer de jeu, annulez et utilisez le menu ☰."))
     return;
   let r,rep;
@@ -1507,7 +1562,7 @@ async function controleAnim(action){
     scrollTo(0,0);
   }
 }
-[["#anim-demarrer","demarrer"],["#anim-pause","pause"],["#anim-reprendre","reprendre"],["#anim-manche","manche"],["#anim-terminer","terminer"],["#anim-terminer-accueil","terminer"],["#anim-fermer-inscription","fermer-inscription"],["#anim-rouvrir-inscription","rouvrir-inscription"]]
+[["#anim-demarrer","demarrer"],["#anim-pause","pause"],["#anim-reprendre","reprendre"],["#anim-manche","manche"],["#anim-terminer","terminer"],["#anim-terminer-accueil","terminer"],["#anim-terminer-partie","terminer-partie"],["#anim-fermer-inscription","fermer-inscription"],["#anim-rouvrir-inscription","rouvrir-inscription"]]
 .forEach(([sel,action])=>{const b=document.querySelector(sel);if(b)b.onclick=()=>controleAnim(action)});
 
 // Compte à rebours de départ 3-2-1-GO, réglé sur l’heure du serveur :
@@ -1975,14 +2030,15 @@ function appliquerResultatLynx(z,info){
 
   if(mc.type==="boules"){
     const titre=document.createElement("p");
-    titre.textContent="🔴 LES 13 BOULES";titre.style.cssText="font-size:1.3rem;font-weight:800;text-align:center";
+    titre.textContent="🟡 LES 13 BOULES";titre.style.cssText="font-size:1.3rem;font-weight:800;text-align:center";
     z.append(titre);
-    const etat=document.createElement("p");etat.style.textAlign="center";z.append(etat);
-    const grille=document.createElement("div");
-    grille.style.cssText="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:420px;margin:10px auto";
+    const etat=document.createElement("p");etat.style.cssText="text-align:center;font-weight:700";z.append(etat);
+    const grille=document.createElement("div");grille.className="boules-grille";
     z.append(grille);
     const prog=mc.progres||{};
     if(mode!=="participant"){
+      // Animateur / télévision : progression seulement, jamais les positions.
+      etat.textContent="Les participants retournent leurs pierres dorées sur leur téléphone.";
       const ul=document.createElement("ul");
       (p.participants||[]).forEach(x=>{const e=prog[x.id]||{trouves:0};
         const li=document.createElement("li");
@@ -1990,35 +2046,69 @@ function appliquerResultatLynx(z,info){
         ul.append(li)});
       z.append(ul);
     }
-    let trouves=(prog[moiParticipant]||{}).trouves||0,fini=false,debut=null;
+    // État conservé entre les re-rendus (SSE, autre participant qui finit,
+    // rechargement) : avant, les boules retournées redevenaient des « ? »
+    // et le résultat disparaissait — « ça ne fonctionne pas ».
+    const cleBoules=p.code+"-"+p.manche+"-"+mc.debut;
+    if(!window.__boulesEtat||window.__boulesEtat.cle!==cleBoules)
+      window.__boulesEtat={cle:cleBoules,retournees:{},fini:false,reussi:false,
+        message:"",debut:null,points:null};
+    const EB=window.__boulesEtat;
+    let trouves=Math.max((prog[moiParticipant]||{}).trouves||0,
+      Object.values(EB.retournees).filter(x=>x.ok).length);
+    if((prog[moiParticipant]||{}).fini)EB.fini=true;
     const chrono=document.createElement("p");chrono.style.textAlign="center";z.append(chrono);
-    const maj=()=>{etat.textContent=fini?"":("Cherchez le numéro "+(trouves+1)+" · Progression : "+trouves+"/13")};
-    maj();
+    const maj=()=>{etat.textContent=EB.message||(mode==="participant"
+      ?(EB.fini?"":"Cherchez le numéro "+(trouves+1)+" · Progression : "+trouves+"/13")
+      :etat.textContent)};
     const boutons=[];
+    const peindre=(b,i)=>{
+      const r=EB.retournees[i];
+      b.replaceChildren();
+      const num=document.createElement("span");num.className="boule-num";
+      if(r){b.classList.add("retournee",r.ok?"bonne":"erreur");num.textContent=r.numero}
+      else{num.textContent="✦";num.setAttribute("aria-hidden","true")}
+      if(EB.fini&&!r)b.classList.add("estompee");
+      b.append(num);
+      b.disabled=mode!=="participant"||mc.close||EB.fini||!!r;
+      b.setAttribute("aria-label",r?("Boule retournée : "+r.numero)
+        :(i===0?"Pierre dorée, place fixe de la boule 1":"Pierre dorée à retourner"));
+    };
     for(let i=0;i<13;i++){
-      const b=document.createElement("button");
-      b.textContent="?";
-      b.style.cssText="aspect-ratio:1;border-radius:50%;font-size:1.5rem;font-weight:800;color:#fff;background:"+(mc.couleur||"#e63946")+";border:3px solid rgba(255,255,255,.6)";
+      const b=document.createElement("button");b.className="boule";b.type="button";
+      b.style.setProperty("--boule-couleur",mc.couleur||"#d4af37");
       if(i===0)b.title="La boule 1 est toujours ici";
-      b.disabled=mode!=="participant"||mc.close;
+      peindre(b,i);
       b.onclick=async()=>{
-        if(fini||b.disabled)return;
-        if(debut===null){debut=Date.now();
-          const iv=setInterval(()=>{if(fini){clearInterval(iv);return}
-            chrono.textContent="⏱ "+Math.floor((Date.now()-debut)/1000)+" s"},500)}
-        const r=await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",
+        if(EB.fini||b.disabled)return;
+        boutons.forEach(x=>x.disabled=true); // un retournement à la fois
+        if(EB.debut===null){EB.debut=Date.now();
+          const iv=setInterval(()=>{if(EB.fini||!chrono.isConnected){clearInterval(iv);return}
+            chrono.textContent="⏱ "+Math.floor((Date.now()-EB.debut)/1000)+" s"},500)}
+        etat.textContent="Retournement…";
+        let r,rep;
+        try{r=await fetch("/api/parties/"+codeParticipant+"/reponse",{method:"POST",
           headers:{"Content-Type":"application/json"},
           body:JSON.stringify({participant:moiParticipant,valeur:"flip:"+i})});
-        const d=await r.json();if(!r.ok)return;
-        b.textContent=d.numero;b.disabled=true;
-        if(d.ok){b.style.background="#2ecc71";trouves=d.trouves;maj();
-          if(d.reussi){fini=true;etat.textContent="🎉 BRAVO, DÉFI RÉUSSI !";}}
-        else{b.style.background="#c0392b";fini=true;
-          etat.textContent="❌ C’était le "+d.numero+" ! Manche perdue ("+d.trouves+"/13).";
-          setTimeout(()=>{boutons.forEach(x=>{if(x.textContent==="?")x.style.opacity=".35"})},2500)}
+          rep=await r.json().catch(()=>({}))}catch(e){rep={}}
+        if(!r||!r.ok){ // jamais un silence : message clair, on peut réessayer
+          EB.message="⚠️ "+((rep&&rep.erreur)||"Réponse non reçue par le serveur. Vérifiez la connexion, puis touchez la pierre à nouveau.");
+          boutons.forEach((x,k)=>peindre(x,k));maj();return}
+        EB.retournees[i]={numero:rep.numero,ok:!!rep.ok};
+        trouves=rep.trouves;
+        if(rep.ok&&!rep.fini)EB.message="";
+        if(rep.reussi){EB.fini=true;EB.reussi=true;EB.points=rep.gains;
+          EB.message="🎉 BRAVO, DÉFI RÉUSSI !"+(rep.gains!=null?" +"+rep.gains+" points":"")}
+        else if(!rep.ok){EB.fini=true;
+          EB.message="❌ C’était le "+rep.numero+" ! Manche perdue ("+rep.trouves+"/13)"+
+            (rep.gains!=null?" · +"+rep.gains+" points":"")}
+        else if(rep.fini){EB.fini=true;EB.message="Manche terminée ("+rep.trouves+"/13)."}
+        boutons.forEach((x,k)=>peindre(x,k));maj();
+        if(!rep.ok&&!mc.close)setTimeout(()=>boutons.forEach((x,k)=>peindre(x,k)),2500);
       };
       boutons.push(b);grille.append(b);
     }
+    maj();
   }
   if(mc.close&&mc.resultats&&mc.resultats.length){
     const ul=document.createElement("ul");
@@ -2037,8 +2127,9 @@ if(btnLancer)btnLancer.onclick=async()=>{
   // Règle générale : manche 1 Facile, manche 2 Intermédiaire, manche 3
   // Expert, puis la partie s'arrête (tous les jeux, comme le Trait).
   const rang=partieAnim.lancements||0;
-  if(partieAnim.partieTerminee||rang>=3){
-    document.querySelector("#anim-etat").textContent="🏁 Partie de "+partieAnim.jeu+" terminée : les 3 manches sont jouées. Choisissez la prochaine partie dans le menu ☰ ou avec « Changer de jeu ».";
+  const totalPartie=partieAnim.jeu===JEU_DEVINETTES?(partieAnim.manches||10):3;
+  if(partieAnim.partieTerminee||rang>=totalPartie){
+    document.querySelector("#anim-etat").textContent="🏁 Partie de "+partieAnim.jeu+" terminée. Choisissez la prochaine partie dans le menu ☰ ou avec « Changer de jeu ».";
     return}
   let corps=null;
   if(partieAnim.jeu==="Réflexe")corps={type:"reflexe"};
@@ -2062,7 +2153,7 @@ if(btnLancer)btnLancer.onclick=async()=>{
       temps:+document.querySelector("#anim-son-temps").value||60};
   }
   else if(partieAnim.jeu==="Les 13 Boules"){
-    let couleur="#e63946";
+    let couleur="#d4af37";
     try{couleur=localStorage.getItem("arena-boules-couleur")||couleur}catch(e){}
     corps={type:"boules",couleur};
   }
@@ -2086,10 +2177,16 @@ if(btnLancer)btnLancer.onclick=async()=>{
     corps={type:"trait",figure:{id:f.id,nom:f.nom,P:f.P,E:f.E,niv:f.niv},sol:f.sol,
       figureImposee:!!choisie};
   }
-  else if(partieAnim.jeu==="Le Grand Défi des devinettes"&&window.DEVINE){
-    const niv=rang;
-    const banque=window.DEVINE.BASE.filter(x=>x.n===niv);
+  else if(partieAnim.jeu===JEU_DEVINETTES&&window.DEVINE){
+    // L'animateur a choisi le nombre de questions ; difficulté par tiers,
+    // jamais la même devinette deux fois dans la partie.
+    const niv=niveauDevinettes(rang,totalPartie);
+    if(rang===0||!window.__devinettesVues)window.__devinettesVues=new Set();
+    let banque=window.DEVINE.BASE.filter(x=>x.n===niv&&!window.__devinettesVues.has(x.id));
+    if(!banque.length)banque=window.DEVINE.BASE.filter(x=>!window.__devinettesVues.has(x.id));
+    if(!banque.length){document.querySelector("#anim-etat").textContent="⚠️ Plus de devinettes disponibles : terminez la partie.";return}
     const d=banque[Math.floor(Math.random()*banque.length)];
+    window.__devinettesVues.add(d.id);
     const options=mel(d.o);
     corps={type:"choix",niv,question:d.q,options,bonne:options.indexOf(d.o[0]),duree:20};
   }else{
@@ -2111,14 +2208,16 @@ window.ARENA_CHANGER_JEU=async()=>{
   try{r=await fetch("/api/parties/"+window.__arenaCode+"/controle",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({action:"changer-jeu",jeu,
       niveau:document.querySelector("#anim-niveau").value,
-      manches:JEUX_3_MANCHES.includes(jeu)?3:document.querySelector("#anim-manches").value,
+      manches:jeu===JEU_DEVINETTES?Math.min(30,Math.max(1,+document.querySelector("#anim-manches").value||10))
+        :JEUX_3_MANCHES.includes(jeu)?3:document.querySelector("#anim-manches").value,
       chaises:jeu==="Mon Correspondant"?document.querySelector("#anim-chaises").value.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean):[]})});
     rep=await r.json().catch(()=>({}))}catch(e){rep={}}
   if(!r||!r.ok){document.querySelector("#anim-etat").textContent=
     "⚠️ "+((rep&&rep.erreur)||"Changement de jeu non reçu par le serveur. Vérifiez la connexion, puis réessayez.");
     return false}
   document.querySelector("#anim-etat").textContent="Nouveau jeu : "+jeu+
-    (JEUX_3_MANCHES.includes(jeu)?(JEUX_SANS_NIVEAU.includes(jeu)?" — 3 manches, puis la partie s’arrête sur les résultats.":" — 3 manches (Facile, Intermédiaire, Expert), puis la partie s’arrête sur les résultats."):"")+
+    (jeu===JEU_DEVINETTES?" — vous décidez du nombre de questions et du moment d’arrêter (bouton « Terminer la partie »)."
+      :JEUX_3_MANCHES.includes(jeu)?(JEUX_SANS_NIVEAU.includes(jeu)?" — 3 manches, puis la partie s’arrête sur les résultats.":" — 3 manches (Facile, Intermédiaire, Expert), puis la partie s’arrête sur les résultats."):"")+
     " Touchez « Lancer la manche » quand vous êtes prêt — personne n’a besoin de rescanner.";
   return true};
 (()=>{const b=document.querySelector("#anim-changer-jeu");
@@ -2144,7 +2243,7 @@ function afficherTv(code){
     document.querySelector("#tv-etat").textContent=p.etat==="terminee"
       ?"🏁 Session terminée — la soirée est finie. Merci à tous !"
       :p.partieTerminee
-      ?"🏁 Partie de "+p.jeu+" terminée — les 3 manches sont jouées. Voici les résultats et le classement; l’animateur va choisir la prochaine partie !"
+      ?"🏁 Partie de "+p.jeu+" terminée"+(p.jeu===JEU_DEVINETTES?"":" — les 3 manches sont jouées")+". Voici les résultats et le classement; l’animateur va choisir la prochaine partie !"
       :inscription
       ?"📝 Inscription en cours — scannez le QR ou entrez le code pour entrer dans la session !"
       :enAttente
